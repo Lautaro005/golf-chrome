@@ -1,10 +1,9 @@
 // Sala de espera: código / link para invitar, jugadores y configuración (la edita el anfitrión).
 
-import { useState } from 'react';
 import { play } from '../audio/sfx';
 import { useApp } from '../state/store';
 import { copyText, inviteLink, leaveRoom, roomPassword } from './actions';
-import { BallIcon, BallPicker, slotColor } from './common';
+import { BallCarousel, BallIcon, ballName, slotColor } from './common';
 import { SettingsFields } from './Menu';
 
 export function Lobby() {
@@ -13,7 +12,6 @@ export function Lobby() {
   const profile = useApp((s) => s.profile);
   const setProfile = useApp((s) => s.setProfile);
   const toast = useApp((s) => s.toast);
-  const [showBalls, setShowBalls] = useState(false);
   if (!room || !session) return null;
   const isHost = session.isHost;
   const offline = session.opts.mode === 'offline';
@@ -58,20 +56,12 @@ export function Lobby() {
             {!offline && room.players.length < 2 && <li className="empty">Compartí el código o el link para que entren tus amigos…</li>}
           </ul>
 
-          <div className="lobby-me">
-            <button className="btn ghost" onClick={() => setShowBalls((v) => !v)}>
-              <BallIcon id={profile.ball} size={22} /> Cambiar pelota
-            </button>
+          <div className="field lobby-me">
+            <span className="field-head">
+              Tu pelota <b>{ballName(profile.ball)}</b>
+            </span>
+            <BallCarousel value={profile.ball} onChange={(ball) => setProfile({ ball })} />
           </div>
-          {showBalls && (
-            <BallPicker
-              value={profile.ball}
-              onChange={(ball) => {
-                setProfile({ ball });
-                setShowBalls(false);
-              }}
-            />
-          )}
         </div>
 
         <div className="panel lobby-settings">

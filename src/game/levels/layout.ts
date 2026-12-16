@@ -164,6 +164,17 @@ export function parseHole(def: HoleDef): HoleLayout {
     }
   }
 
+  // Un marcador (molino, bloque…) en medio del hielo o de la arena toma esa superficie: si no,
+  // queda un cuadrado de pasto debajo del obstáculo.
+  for (const c of cells) {
+    if (!c.marker) continue;
+    const around = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      .map(([dx, dz]) => cells[(c.z + dz) * w + (c.x + dx)])
+      .filter((n) => n && n.x - c.x <= 1 && c.x - n.x <= 1 && n.kind === 'solid' && !n.marker);
+    const s0 = around[0]?.surface;
+    if ((s0 === 'ice' || s0 === 'sand') && around.length >= 3 && around.every((n) => n.surface === s0)) c.surface = s0;
+  }
+
   // --- alturas por esquina ---
   for (const c of cells) {
     if (c.kind !== 'solid') continue;

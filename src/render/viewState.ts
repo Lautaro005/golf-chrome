@@ -1,6 +1,7 @@
 // Estado de cámara / apuntado que cambia cada frame: vive fuera de React para no re-renderizar.
 
-export type AimSource = 'drag' | 'swing' | 'key';
+/** drag/swing = mouse o dedo, key = medidor (Espacio o A del joystick), pad = gatillo analógico. */
+export type AimSource = 'drag' | 'swing' | 'key' | 'pad';
 
 export const view = {
   yaw: 0,
@@ -20,6 +21,9 @@ export const view = {
     lastY: 0,
     samples: [] as { t: number; y: number }[],
     keyStart: 0,
+    /** Puntero (mouse o dedo) que está cargando el tiro. */
+    pointerId: -1,
+    lastX: 0,
     /** Última potencia usada (para mostrar en el HUD tras el tiro). */
     lastShotPower: 0,
     lastShotAt: 0,
@@ -34,6 +38,12 @@ export const view = {
   /** Posición de la pelota seguida (para el HUD / sonido posicional). */
   focus: { x: 0, y: 0, z: 0 },
   resetHoldStart: 0,
+  /** Tutorial: centro (x, z) de la próxima estación, donde se dibuja la luz guía. */
+  beacon: null as null | { x: number; z: number },
+  /** Tutorial: cuánto giró la cámara en total (rad), para el paso "Mirá alrededor". */
+  yawTravel: 0,
+  /** Tutorial: se usó la vista aérea alguna vez. */
+  usedOverview: false,
 };
 
 export function aimDir(): { dx: number; dz: number } {

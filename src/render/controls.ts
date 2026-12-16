@@ -1,4 +1,5 @@
-// Entrada del jugador: mouse (arrastre o swing), barra espaciadora, cámara y atajos.
+// Entrada del jugador: mouse (arrastre o swing), pantalla táctil, barra espaciadora, cámara y atajos.
+// El joystick vive en gamepad.ts y usa las mismas funciones (shoot, cycleSpectate).
 // Escribe en `view` (estado mutable por frame) y manda los tiros al host vía ClientController.
 //
 // Modos de tiro:
@@ -7,6 +8,7 @@
 //  - swing: mantener click, tirar el mouse hacia atrás (abajo) y empujarlo hacia adelante
 //          (arriba): la potencia sale de la VELOCIDAD del empuje (como el juego clásico).
 //  - Espacio (siempre disponible): mantener para cargar un medidor que sube y baja; soltar = tirar.
+//  - Táctil: un dedo = arrastre (como drag); dos dedos = girar/inclinar la cámara y pellizcar = zoom.
 
 import { useEffect } from 'react';
 import { play } from '../audio/sfx';
@@ -26,7 +28,7 @@ export function meterPower(now: number): number {
   return t < 0.5 ? t * 2 : 2 - t * 2;
 }
 
-function shoot(client: ClientController, power: number) {
+export function shoot(client: ClientController, power: number) {
   const p = Math.min(1, Math.max(0, power));
   cancelAim();
   if (p < MIN_POWER) return;
@@ -37,7 +39,7 @@ function shoot(client: ClientController, power: number) {
   play('hit', 0.5 + p * 0.6);
 }
 
-function cycleSpectate(client: ClientController, delta: number) {
+export function cycleSpectate(client: ClientController, delta: number) {
   const room = client.room;
   const me = client.me;
   if (!room || !me || !room.cur[me.id]?.done) return;
@@ -49,10 +51,25 @@ function cycleSpectate(client: ClientController, delta: number) {
   st.set({ spectateSlot: next });
 }
 
+export function clampPitch(p: number) {
+  return Math.min(1.35, Math.max(0.08, p));
+}
+
+export function zoomBy(k: number) {
+  view.dist = Math.min(18, Math.max(2.6, view.dist * k));
+}
+
 export function useGameControls(client: ClientController, el: HTMLElement | null) {
   useEffect(() => {
     if (!el) return;
     let resetTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Dedos/punteros apoyados ahora (para gestos de dos dedos). */
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { mx: number; my: number; dist: number } | null = null;
+    const pinchState = () => {
+      const [a, b] = [...touches.values()];
+      return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
 
     const sens = () => useApp.getState().prefs.sensitivity;
     const blocked = () => {
@@ -62,15 +79,35 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
 
     const onPointerDown = (e: PointerEvent) => {
       if (blocked()) return;
-      el.setPointerCapture?.(e.pointerId);
+      const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      useApp.getState().setInput(isTouch ? 'touch' : 'mouse');
+      try {
+        el.setPointerCapture?.(e.pointerId);
+      } catch {
+        // puntero que ya no existe (o sintético): no hace falta capturarlo
+      }
+      if (isTouch) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) {
+          // segundo dedo: se cancela el tiro y empieza el gesto de cámara
+          if (view.aim.charging) cancelAim();
+          view.camDrag.active = false;
+          pinch = pinchState();
+          return;
+        }
+        if (touches.size > 2) return;
+      }
       if (e.button === 0 && view.canShoot && !view.overview && !view.aim.charging) {
-        const mode = useApp.getState().prefs.controlMode;
+        // en pantallas táctiles siempre se arrastra (el swing necesita un mouse)
+        const mode = isTouch ? 'drag' : useApp.getState().prefs.controlMode;
         view.aim.charging = true;
         view.aim.source = mode;
+        view.aim.pointerId = e.pointerId;
         view.aim.power = 0;
         view.aim.pull = 0;
         view.aim.startX = e.clientX;
         view.aim.startY = e.clientY;
+        view.aim.lastX = e.clientX;
         view.aim.lastY = e.clientY;
         view.aim.samples = [{ t: performance.now(), y: e.clientY }];
         return;
@@ -85,9 +122,22 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
 
     const onPointerMove = (e: PointerEvent) => {
       const a = view.aim;
-      if (a.charging && (a.source === 'drag' || a.source === 'swing')) {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2 && pinch) {
+          const now = pinchState();
+          view.yaw -= (now.mx - pinch.mx) * 0.006 * sens();
+          view.pitch = clampPitch(view.pitch + (now.my - pinch.my) * 0.004 * sens());
+          if (pinch.dist > 20 && now.dist > 20) zoomBy(pinch.dist / now.dist);
+          pinch = now;
+          return;
+        }
+      }
+      if (a.charging && (a.source === 'drag' || a.source === 'swing') && e.pointerId === a.pointerId) {
         const h = window.innerHeight;
-        const mx = e.movementX ?? 0;
+        // movementX no siempre existe en pantallas táctiles: usamos la posición anterior
+        const mx = e.clientX - a.lastX;
+        a.lastX = e.clientX;
         // puntería fina con el movimiento horizontal
         view.yaw -= mx * 0.0022 * sens();
         if (a.source === 'drag') {
@@ -118,14 +168,22 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
         view.camDrag.x = e.clientX;
         view.camDrag.y = e.clientY;
         view.yaw -= dx * 0.0055 * sens();
-        view.pitch = Math.min(1.35, Math.max(0.08, view.pitch + dy * 0.004 * sens()));
+        view.pitch = clampPitch(view.pitch + dy * 0.004 * sens());
       }
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      el.releasePointerCapture?.(e.pointerId);
+      try {
+        el.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // idem
+      }
       const a = view.aim;
-      if (e.button === 0 && a.charging) {
+      if (touches.delete(e.pointerId)) {
+        if (touches.size < 2) pinch = null;
+        if (e.type === 'pointercancel' && a.charging && a.pointerId === e.pointerId) cancelAim();
+      }
+      if (e.button === 0 && a.charging && a.pointerId === e.pointerId) {
         if (a.source === 'drag') shoot(client, a.power);
         else if (a.source === 'swing') cancelAim(); // soltó sin empujar
       }
@@ -134,7 +192,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      view.dist = Math.min(18, Math.max(2.6, view.dist * (1 + Math.sign(e.deltaY) * 0.09)));
+      zoomBy(1 + Math.sign(e.deltaY) * 0.09);
     };
 
     const onContext = (e: Event) => e.preventDefault();
@@ -158,6 +216,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
         return;
       }
       if (blocked()) return;
+      if (e.isTrusted) st.setInput('mouse');
       view.keys.add(e.code);
       if (e.repeat) return;
       switch (e.code) {
@@ -207,6 +266,8 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
     };
 
     const onBlur = () => {
+      touches.clear();
+      pinch = null;
       view.keys.clear();
       view.camDrag.active = false;
       if (view.aim.charging) cancelAim();
@@ -216,6 +277,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
     el.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('contextmenu', onContext);
     window.addEventListener('keydown', onKeyDown);
@@ -225,6 +287,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
       el.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('contextmenu', onContext);
       window.removeEventListener('keydown', onKeyDown);

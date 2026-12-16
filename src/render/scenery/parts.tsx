@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { modelParts, useModel, useTex, type ModelName, type TexName } from '../assets';
 import { cactusTexture, firBranchTexture, leafyTemplate, pineTemplate, saguaroGeometry, windSway, WIND, type TreeTemplate } from './flora';
-import { cameraFade } from './util';
+import { cameraFade, desaturateMap } from './util';
 
 /** Una instancia: posición de la base, escala, giro en Y y brillo (variación de color). */
 export interface Placement {
@@ -140,11 +140,13 @@ export function Saguaros({ items, shadows }: { items: Placement[]; shadows: bool
 
 // ------------------------------------------------------------------ modelos reales
 /** Instancia todas las mallas de un modelo glTF. `tint` multiplica el color del material. */
-export function ModelScatter({ name, items, shadows, tint, fade = [1.5, 4], sway }: {
+export function ModelScatter({ name, items, shadows, tint, desat, fade = [1.5, 4], sway }: {
   name: ModelName;
   items: Placement[];
   shadows: boolean;
   tint?: string;
+  /** 0–1: le saca color a la textura antes del `tint`. */
+  desat?: number;
   fade?: [number, number];
   /** Balanceo por viento (plantas): amplitud y alto de referencia. */
   sway?: [number, number];
@@ -161,12 +163,12 @@ export function ModelScatter({ name, items, shadows, tint, fade = [1.5, 4], sway
           m.alphaTest = Math.max(0.4, m.alphaTest);
           m.side = THREE.DoubleSide;
         }
-        let out: THREE.Material = cameraFade(m, fade[0], fade[1]);
+        let out: THREE.Material = cameraFade(desat ? desaturateMap(m, desat) : m, fade[0], fade[1]);
         if (sway) out = windSway(out, sway[0], sway[1]);
         return { geometry, material: out };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gltf, tint, fade[0], fade[1], sway?.[0], sway?.[1]],
+    [gltf, tint, desat, fade[0], fade[1], sway?.[0], sway?.[1]],
   );
   return (
     <group>

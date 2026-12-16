@@ -1,14 +1,24 @@
 import { RULES } from '../constants';
 import type { PlayerPublic, RoomState } from './protocol';
 
-/** Puntaje si se acabó el tiempo sin embocar: golpes + 2 (mínimo par + 2, máximo 12). */
+/** Tope de golpes del hoyo: 12, o par + 5 en los hoyos largos (par 8 → 13). */
+export function maxStrokesFor(par: number): number {
+  return Math.max(RULES.maxStrokes, par + 5);
+}
+
+/** Multiplicador del tiempo por hoyo: 1 hasta par 5 y +25 % por cada golpe de par extra. */
+export function holeTimeScale(par: number): number {
+  return 1 + Math.max(0, par - 5) * 0.25;
+}
+
+/** Puntaje si se acabó el tiempo sin embocar: golpes + 2 (mínimo par + 2, máximo el tope del hoyo). */
 export function timeoutScore(strokes: number, par: number): number {
-  return Math.min(RULES.maxStrokes, Math.max(strokes + RULES.timeoutPenalty, par + RULES.timeoutPenalty));
+  return Math.min(maxStrokesFor(par), Math.max(strokes + RULES.timeoutPenalty, par + RULES.timeoutPenalty));
 }
 
 /** Puntaje asignado a hoyos que un jugador no jugó (entró tarde). */
 export function missedScore(par: number): number {
-  return Math.min(RULES.maxStrokes, par + 3);
+  return Math.min(maxStrokesFor(par), par + 3);
 }
 
 export function scoreLabel(strokes: number, par: number): string {

@@ -6,6 +6,35 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 
 ## [Sin publicar]
 
+## [0.1.2] - 2026-12-16
+
+### Agregado
+- Mapa nuevo **Cumbres Nevadas** (25 hoyos, todos par 7): senderos largos de montaña con curvas cerradas, ventisqueros en las curvas, hielo, puentes y bordes sin baranda. Son mucho más largos que los otros mapas: cada hoyo pide unos 7 golpes y tiene 1,5 veces el tiempo normal. El escenario es un valle nevado con pinos, rocas, picos en el horizonte y nieve que cae. La cancha tiene texturas con relieve (pasto, nieve, hielo con grietas, roca granítica) y objetos propios: rocas nevadas que rebotan, troncos cortados, molinos de troncos y bloques de hielo.
+  - Cada hoyo tiene su idea: cornisas y puentes colgantes sin barandas, una pista de trineo, un lago congelado, lomas de nieve, ventisca que empuja la pelota, un trampolín de esquí sobre una grieta, un telesilla (portal), terrazas de ida, un arroyo con puentecitos, un refugio de piedra, pendientes de hielo, un campo de rocas y la cumbre al final.
+- **Tutorial guiado**, desde "Cómo jugar" → "Jugar tutorial": un hoyo de 15 pasos que recorre todo: tiro, cámara, rampas, arena, bandas, hielo, flechas, hongos, agua, trampolín, portales, molinetes y vista aérea. Una luz verde marca a dónde ir y un cartel explica cada cosa con los controles del dispositivo que estés usando. No tiene reloj ni tope de golpes.
+- **Joystick** (Xbox, PlayStation, Switch Pro y genéricos con mapeo estándar):
+  - En el hoyo: stick izquierdo apunta, stick derecho mueve la cámara, A mantenido carga el medidor, RT tira con la fuerza del gatillo, Y = vista aérea, X mantenido = volver al lugar seguro, Select = puntajes, Start = menú.
+  - En los menús: cruceta o stick para moverse entre botones, A para elegir, B para volver, LB/RB para cambiar de pestaña.
+- **Celulares y tablets**:
+  - Un dedo arrastra para tirar, dos dedos giran la cámara y pellizcar hace zoom.
+  - Botones en pantalla para girar, vista aérea y volver al lugar seguro.
+  - Menú, sala, ventanas y HUD adaptados a pantallas chicas y a las muescas del celular, con un aviso para jugar en horizontal.
+  - Calidad gráfica baja por defecto en pantallas táctiles.
+- Las ayudas del HUD y la ventana "Cómo jugar" muestran los controles del dispositivo que estás usando (mouse y teclado, táctil o joystick).
+
+### Cambiado
+- Menú principal reordenado: título, nombre, carrusel de pelotas, Crear sala, Unirse, Práctica, y abajo "Cómo jugar" con el botón de Ajustes como ícono.
+- Al crear la sala, el mapa se elige en un carrusel con un botón "Ver todos los mapas" que abre la galería completa.
+- La ventana "Cómo jugar" es nueva: arriba el acceso al tutorial y abajo tres pestañas (Controles, Reglas, Obstáculos).
+- Los hongos, cactus y demás objetos que rebotan empujan un 25 % más fuerte.
+- El tope de golpes por hoyo es 12, o par + 5 en los hoyos de par alto.
+- Un molino o bloque que está en medio del hielo o de la arena ya no deja un cuadrado de pasto debajo: esa celda toma la superficie de alrededor.
+- Versión de protocolo 3: las salas de la 0.1.2 no se mezclan con las de versiones anteriores.
+- El fondo del menú también muestra hoyos de Cumbres Nevadas.
+
+### Corregido
+- El cartel que aparece al caer al agua o al vacío decía "+1 golpe", pero ese castigo ya no existe: ahora dice "No suma golpe".
+
 ## [0.1.1] - 2026-12-16
 
 ### Agregado

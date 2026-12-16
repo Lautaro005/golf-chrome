@@ -18,17 +18,20 @@
 
 - **Multijugador de hasta 8 personas**, todos jugando el hoyo a la vez. Las pelotas chocan entre sí (se puede apagar).
 - **Salas con código, link de invitación y contraseña opcional.** También hay **práctica solo**, sin conexión.
-- **4 mapas de 25 hoyos cada uno (100 hoyos):**
+- **5 mapas de 25 hoyos cada uno (125 hoyos):**
   - 🌿 **Valle Esmeralda**: islas de pasto sobre las nubes, agua, arena, molinos, rampas y terrazas.
   - 🌌 **Órbita Neón**: hielo, portales, trampolines, campos de fuerza y obstáculos que se mueven.
   - 🌲 **Bosque Antiguo**: mesetas de roca con musgo entre pinos gigantes, arroyos, hongos, troncos huecos y saltos sobre quebradas.
   - 🏜️ **Cañón del Sol**: mesetas de arenisca sobre las dunas, salares, viento de arena, oasis, cuevas y cañones.
+  - 🏔️ **Cumbres Nevadas**: senderos largos de montaña en zigzag (≈7 golpes por hoyo), con ventisqueros, hielo, puentes y bordes sin baranda.
 - **Hoyos largos con atajos de trickshot** en Bosque y Cañón: rampas que vuelan sobre quebradas, trampolines, flechas y portales. El camino seguro siempre existe; el atajo ahorra golpes si sale.
 - **Escenarios con modelos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com)), árboles que se mueven con el viento y un hoyo con bandera de tela que flamea.
 - **Partidas de 9 a 25 hoyos**, en orden o al azar, con **1:30 por hoyo** (configurable).
 - **Modo espectador:** cuando embocás, mirás a los que siguen jugando. En el hoyo siguiente todos vuelven a jugar.
 - **Tabla de puntajes** (Tab), resultados de cada hoyo y podio al final.
 - **10 estilos de pelota** y el nombre de cada jugador sobre su pelota.
+- **Tutorial guiado** ("Cómo jugar" → "Jugar tutorial"): un hoyo que te enseña todo, paso a paso.
+- **Se juega con mouse y teclado, en el celular o con joystick.** Las ayudas en pantalla cambian según lo que uses.
 
 <table>
   <tr>
@@ -36,8 +39,12 @@
     <td><img src="docs/desierto.jpg" alt="Un hoyo de Cañón del Sol"></td>
   </tr>
   <tr>
-    <td><img src="docs/sala.jpg" alt="Configuración de la sala con los 4 mapas"></td>
+    <td><img src="docs/sala.jpg" alt="Configuración de la sala con el carrusel de mapas"></td>
     <td><img src="docs/juego.jpg" alt="Un hoyo de Órbita Neón"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/cumbres.jpg" alt="Molino de troncos sobre el hielo en Cumbres Nevadas"></td>
+    <td><img src="docs/cumbres-aerea.jpg" alt="Vista aérea de un hoyo de Cumbres Nevadas con un arroyo"></td>
   </tr>
 </table>
 
@@ -50,24 +57,28 @@
 
 ### Controles
 
-| Acción | Cómo |
-|---|---|
-| Tirar | Click izquierdo, arrastrar hacia atrás (más lejos = más fuerte) y soltar |
-| Tirar con medidor | Mantener Espacio y soltar |
-| Girar la cámara | Click derecho + arrastrar, A/D o flechas · W/S para inclinar · rueda para el zoom |
-| Tabla de puntajes | Mantener Tab |
-| Vista aérea | F |
-| Cambiar a quién mirás | Q / E (cuando ya embocaste) |
-| Volver a la última posición (+1 golpe) | Mantener R |
-| Menú | Esc |
+| Acción | Mouse y teclado | Celular / tablet | Joystick |
+|---|---|---|---|
+| Tirar | Click izquierdo, arrastrar hacia atrás (más lejos = más fuerte) y soltar | Un dedo: arrastrar hacia atrás y soltar | RT: la fuerza es lo que apretás, soltá para tirar |
+| Tirar con medidor | Mantener Espacio y soltar | — | Mantener A y soltar |
+| Apuntar | A/D o flechas | Arrastre hacia los costados | Stick izquierdo · LB/RB ajuste fino |
+| Cámara | Click derecho + arrastrar · W/S inclinar · rueda zoom | Dos dedos (girar e inclinar) · pellizcar zoom · botones ⟲ ⟳ | Stick derecho · cruceta ▲▼ zoom |
+| Cancelar el tiro | Click derecho o Esc | Volver el dedo al punto de partida | B |
+| Vista aérea | F | Botón del ojo | Y |
+| Volver a la última posición (+1 golpe) | Mantener R | Mantener el botón de volver | Mantener X |
+| Tabla de puntajes | Mantener Tab | Mantener el botón de la lista | Mantener Select |
+| Cambiar a quién mirás | Q / E (cuando ya embocaste) | Flechas del cartel de espectador | LB / RB |
+| Menú | Esc | Botón ☰ | Start |
+
+Con el joystick también se manejan los menús: cruceta o stick para moverse, A para elegir y B para volver. En el celular conviene jugar con la pantalla acostada.
 
 En **Ajustes** podés cambiar a modo "swing" (la fuerza sale de la velocidad del mouse), la sensibilidad, el volumen y la calidad gráfica.
 
 ### Reglas
 
-- Máximo **12 golpes** por hoyo.
+- Máximo **12 golpes** por hoyo (par + 5 en los hoyos largos de Cumbres Nevadas, que también tienen más tiempo).
 - Caerse al agua o al vacío **no suma golpes de castigo**: la pelota vuelve al último lugar donde estaba quieta (el tiro sí cuenta). Reiniciar con R suma **+1**.
-- Si se acaba el tiempo, se anotan tus golpes **+2**, con un mínimo de par+2 y un máximo de 12.
+- Si se acaba el tiempo, se anotan tus golpes **+2**, con un mínimo de par+2 y el tope de golpes del hoyo como máximo.
 - Quien entra con la partida empezada juega desde el hoyo actual y suma par+3 en cada hoyo que se perdió.
 - Gana el que tenga **menos golpes en total**.
 
@@ -100,7 +111,7 @@ Se abre en http://localhost:5199.
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo con recarga en vivo |
-| `npm test` | Tests: física, partida en red simulada y validación de los 100 hoyos |
+| `npm test` | Tests: física, partida en red simulada y validación de los 125 hoyos y el tutorial |
 | `npm run typecheck` | Chequeo de tipos de TypeScript |
 | `npm run build` | Build de producción en `dist/` |
 | `npm run preview` | Sirve el build para probarlo |

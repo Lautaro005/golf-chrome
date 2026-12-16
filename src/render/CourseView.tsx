@@ -4,19 +4,20 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRID } from '../game/constants';
 import type { HoleGeometry, MeshData } from '../game/levels/geometry';
 import { sliderPos, spinnerAngle, SPINNER_DIMS, type Cell, type HoleLayout, type Surface } from '../game/levels/layout';
 import { cellDecalGeometry, dirTurns, railsGeometry, toGeometry } from './meshUtils';
 import {
   arrowsTexture, chevronTexture, glowEdgesTexture, glowStripeTexture, hazardTexture, plankTexture,
-  ringTexture, stripesTexture, surfaceTexture, swirlTexture, waterTexture,
+  proceduralPair, ringTexture, stripesTexture, surfaceTexture, swirlTexture, waterTexture,
 } from './textures';
 import type { TexName } from './assets';
 import { useTexSet } from './assets';
 import { Cup, cupCutout } from './Cup';
 import { barrelCactusGeometry, cactusTexture } from './scenery/flora';
-import { worldUv } from './scenery/util';
+import { desaturateMap, worldUv } from './scenery/util';
 import type { SurfaceLook, ThemePalette } from './theme';
 
 interface Props {
@@ -31,16 +32,20 @@ interface Props {
 
 type TexPair = { map: THREE.Texture; normalMap?: THREE.Texture };
 
+const PROC_NORMAL = { turf: 0.85, snow: 1.3, iceSheet: 0.5 } as const;
+
 function lookMaterial(look: SurfaceLook, theme: ThemePalette, opts: { vertexColors?: boolean; glow?: 'edges' | 'stripe'; img?: TexPair } = {}) {
   const map = opts.img ? opts.img.map : surfaceTexture(look.tex);
+  const ns = look.proc && !look.img ? PROC_NORMAL[look.proc] : 0.9;
   const m = new THREE.MeshStandardMaterial({
     ...(map ? { map } : {}),
-    ...(opts.img?.normalMap ? { normalMap: opts.img.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) } : {}),
+    ...(opts.img?.normalMap ? { normalMap: opts.img.normalMap, normalScale: new THREE.Vector2(ns, ns) } : {}),
     color: opts.vertexColors ? '#ffffff' : look.color,
     vertexColors: !!opts.vertexColors,
     roughness: look.roughness,
     metalness: look.metalness,
   });
+  if (look.desat && opts.img) desaturateMap(m, look.desat);
   if (look.emissive) {
     m.emissive = new THREE.Color(look.emissive);
     m.emissiveIntensity = look.emissiveIntensity ?? 0.5;
@@ -73,7 +78,7 @@ export function CourseView({ layout, geo, theme, getTime, shadows = true, holeNu
     const tops = (Object.entries(geo.tops) as [Surface, (typeof geo.tops)[Surface]][]).map(([surface, mesh]) => {
       const look = theme.surfaces[surface];
       const glow = theme.style === 'neon' && (surface === 'wall' || surface === 'tee') ? 'edges' : undefined;
-      const img = imgs[surface];
+      const img = imgs[surface] ?? (look.proc ? proceduralPair(look.proc) : undefined);
       const geometry = toGeometry(mesh!, look.color, look.color2);
       if (img) worldUv(geometry, look.imgScale ?? 2);
       const material = lookMaterial(look, theme, { vertexColors: true, glow, img });
@@ -131,13 +136,13 @@ export function CourseView({ layout, geo, theme, getTime, shadows = true, holeNu
       <RailPosts points={geo.railPosts} theme={theme} />
       {built.water && <WaterSurface geometry={built.water} theme={theme} />}
       <Cup layout={layout} theme={theme} holeNumber={holeNumber} shadows={shadows} />
-      <Bumpers layout={layout} theme={theme} shadows={shadows} />
-      <Posts layout={layout} theme={theme} shadows={shadows} />
+      <Bumpers layout={layout} theme={theme} shadows={shadows} rock={imgs.cliff} />
+      <Posts layout={layout} theme={theme} shadows={shadows} bark={imgs.rail} />
       {built.boosts.length > 0 && <BoostPads cells={built.boosts} theme={theme} />}
       {built.jumps.length > 0 && <JumpPads cells={built.jumps} theme={theme} />}
       {built.forces.length > 0 && <ForceZones cells={built.forces} layout={layout} theme={theme} />}
       <Portals layout={layout} theme={theme} />
-      <Spinners layout={layout} theme={theme} getTime={getTime} shadows={shadows} />
+      <Spinners layout={layout} theme={theme} getTime={getTime} shadows={shadows} bark={imgs.rail} />
       <Sliders layout={layout} theme={theme} getTime={getTime} shadows={shadows} />
     </group>
   );
@@ -233,7 +238,87 @@ function mushroomCapTexture(base: string, dot: string): THREE.CanvasTexture {
   return mushroomTex;
 }
 
-function Bumpers({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean }) {
+/** Roca irregular: icosaedro con los vértices movidos por un ruido fijo y sombreado suave. */
+function rockGeometry(seed: number): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(1, 2);
+  base.deleteAttribute('normal');
+  base.deleteAttribute('uv');
+  const g = mergeVertices(base);
+  const pos = g.getAttribute('position');
+  const v = new THREE.Vector3();
+  const n = (x: number, y: number, z: number) => {
+    const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed * 4.13) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    // bultos grandes (seno) + un poco de ruido fino
+    const k = 0.9 + Math.sin(v.x * 2.3 + seed) * Math.cos(v.z * 2.1 - seed) * 0.1 + (n(v.x, v.y, v.z) - 0.5) * 0.1;
+    v.multiplyScalar(k);
+    if (v.y < -0.2) v.y = -0.2 + (v.y + 0.2) * 0.3; // base chata, apoyada en el piso
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) + pos.getZ(i)) * 0.6;
+    uv[i * 2 + 1] = pos.getY(i) * 0.6;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+/** Nieve sobre una roca: la parte de arriba de la roca (triángulos altos que miran hacia arriba), apenas inflada. */
+function snowOnRock(rock: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = rock.getAttribute('position');
+  const nor = rock.getAttribute('normal');
+  const idx = rock.getIndex()!;
+  const keep: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    const ids = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    const cy = ids.reduce((acc, i) => acc + pos.getY(i), 0) / 3;
+    const ny = ids.reduce((acc, i) => acc + nor.getY(i), 0) / 3;
+    if (cy > 0.5 && ny > 0.35) keep.push(...ids);
+  }
+  const p = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    p[i * 3] = pos.getX(i) + nor.getX(i) * 0.06;
+    p[i * 3 + 1] = pos.getY(i) + nor.getY(i) * 0.06;
+    p[i * 3 + 2] = pos.getZ(i) + nor.getZ(i) * 0.06;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setAttribute('normal', nor.clone());
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = pos.getX(i) * 0.8;
+    uv[i * 2 + 1] = pos.getZ(i) * 0.8;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(keep);
+  return g;
+}
+
+/** Capa de nieve arriba de un objeto: media esfera aplastada. */
+function snowCapGeometry(): THREE.BufferGeometry {
+  return new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.42);
+}
+
+function useSnowMaterial() {
+  return useMemo(() => {
+    const p = proceduralPair('snow');
+    return new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), color: '#ffffff', roughness: 0.8 });
+  }, []);
+}
+
+function Bumpers({ layout, theme, shadows, rock }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean; rock?: TexPair }) {
+  const snow = useSnowMaterial();
+  const rockMat = useMemo(
+    () => (rock ? desaturateMap(new THREE.MeshStandardMaterial({ map: rock.map, normalMap: rock.normalMap, color: '#b4bdca', roughness: 0.95 }), 0.8) : null),
+    [rock],
+  );
+  const rocks = useMemo(() => [0, 1, 2].map((k) => rockGeometry(k + 1)), []);
+  const snowTops = useMemo(() => rocks.map(snowOnRock), [rocks]);
   const mats = useMemo(() => {
     const body = new THREE.MeshStandardMaterial({ map: stripesTexture(theme.bumper[0], theme.bumper[1], 6), roughness: 0.4 });
     const top = new THREE.MeshStandardMaterial({ color: theme.bumper[0], emissive: theme.bumper[0], emissiveIntensity: theme.style === 'neon' ? 1.5 : 0.35, roughness: 0.3 });
@@ -252,7 +337,12 @@ function Bumpers({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemeP
     <group>
       {layout.bumpers.map((b, i) => (
         <group key={i} position={[b.x, b.y, b.z]}>
-          {theme.bumperStyle === 'mushroom' ? (
+          {theme.bumperStyle === 'rock' && rockMat ? (
+            <group rotation-y={i * 1.7}>
+              <mesh geometry={rocks[i % 3]} material={rockMat} scale={[b.r * 1.15, b.r * 0.95, b.r * 1.05]} position-y={b.r * 0.19} castShadow={shadows} receiveShadow={shadows} />
+              <mesh geometry={snowTops[i % 3]} material={snow} scale={[b.r * 1.15, b.r * 0.95, b.r * 1.05]} position-y={b.r * 0.19} receiveShadow={shadows} />
+            </group>
+          ) : theme.bumperStyle === 'mushroom' ? (
             <>
               <mesh position-y={0.3} material={mats.stem} castShadow={shadows}>
                 <cylinderGeometry args={[b.r * 0.92, b.r, 0.6, 20]} />
@@ -292,22 +382,64 @@ function Bumpers({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemeP
   );
 }
 
-function Posts({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean }) {
+function Posts({ layout, theme, shadows, bark }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean; bark?: TexPair }) {
+  const alpine = !!theme.alpine && !!bark;
   const mat = useMemo(
-    () => (theme.style === 'natural'
-      ? new THREE.MeshStandardMaterial({ color: '#8a5a33', map: plankTexture(), roughness: 0.9 })
-      : new THREE.MeshStandardMaterial({ color: '#3b4270', metalness: 0.7, roughness: 0.3, emissive: '#7b5cff', emissiveIntensity: 0.4, emissiveMap: glowStripeTexture() })),
-    [theme],
+    () => (alpine
+      ? new THREE.MeshStandardMaterial({ map: bark!.map, normalMap: bark!.normalMap, color: '#b08868', roughness: 0.95 })
+      : theme.style === 'natural'
+        ? new THREE.MeshStandardMaterial({ color: '#8a5a33', map: plankTexture(), roughness: 0.9 })
+        : new THREE.MeshStandardMaterial({ color: '#3b4270', metalness: 0.7, roughness: 0.3, emissive: '#7b5cff', emissiveIntensity: 0.4, emissiveMap: glowStripeTexture() })),
+    [theme, alpine, bark],
   );
+  // tronco cortado: anillos claros arriba
+  const ring = useMemo(() => new THREE.MeshStandardMaterial({ map: logEndTexture(), roughness: 0.9 }), []);
+  const snow = useSnowMaterial();
+  const cap = useMemo(() => snowCapGeometry(), []);
   return (
     <>
-      {layout.posts.map((p, i) => (
-        <mesh key={i} position={[p.x, p.y + 0.45, p.z]} material={mat} castShadow={shadows}>
-          <cylinderGeometry args={[p.r, p.r * 1.1, 0.9, 14]} />
-        </mesh>
-      ))}
+      {layout.posts.map((p, i) =>
+        alpine ? (
+          <group key={i} position={[p.x, p.y, p.z]} rotation-y={i * 2.3}>
+            <mesh position-y={0.45} material={[mat, ring, ring]} castShadow={shadows} receiveShadow={shadows}>
+              <cylinderGeometry args={[p.r * 1.05, p.r * 1.2, 0.9, 16]} />
+            </mesh>
+            <mesh geometry={cap} material={snow} position-y={0.88} scale={[p.r * 1.08, 0.12, p.r * 1.08]} castShadow={shadows} />
+          </group>
+        ) : (
+          <mesh key={i} position={[p.x, p.y + 0.45, p.z]} material={mat} castShadow={shadows}>
+            <cylinderGeometry args={[p.r, p.r * 1.1, 0.9, 14]} />
+          </mesh>
+        ),
+      )}
     </>
   );
+}
+
+let logEndTex: THREE.CanvasTexture | null = null;
+/** Corte de un tronco: anillos de crecimiento. */
+function logEndTexture(): THREE.CanvasTexture {
+  if (logEndTex) return logEndTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c99a68';
+  g.fillRect(0, 0, 128, 128);
+  for (let r = 60; r > 2; r -= 3 + (r % 7) * 0.4) {
+    g.strokeStyle = r % 2 ? 'rgba(120,78,40,0.55)' : 'rgba(150,100,55,0.35)';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.ellipse(64, 64, r, r * 0.96, 0.3, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.strokeStyle = '#5c3b22';
+  g.lineWidth = 6;
+  g.beginPath();
+  g.arc(64, 64, 61, 0, Math.PI * 2);
+  g.stroke();
+  logEndTex = new THREE.CanvasTexture(c);
+  logEndTex.colorSpace = THREE.SRGBColorSpace;
+  return logEndTex;
 }
 
 function BoostPads({ cells, theme }: { cells: Cell[]; theme: ThemePalette }) {
@@ -406,9 +538,19 @@ function Portals({ layout, theme }: { layout: HoleLayout; theme: ThemePalette })
   );
 }
 
-function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; theme: ThemePalette; getTime: () => number; shadows: boolean }) {
+function Spinners({ layout, theme, getTime, shadows, bark }: { layout: HoleLayout; theme: ThemePalette; getTime: () => number; shadows: boolean; bark?: TexPair }) {
   const refs = useRef<(THREE.Group | null)[]>([]);
   const mats = useMemo(() => {
+    if (theme.alpine && bark) {
+      // brazos de tronco descortezado sobre un eje de hierro
+      const map = bark.map.clone();
+      map.repeat.set(3, 0.5);
+      map.needsUpdate = true;
+      return {
+        arm: new THREE.MeshStandardMaterial({ map, normalMap: bark.normalMap, color: '#c49a74', roughness: 0.9 }),
+        hub: new THREE.MeshStandardMaterial({ color: '#4a4f57', metalness: 0.8, roughness: 0.45 }),
+      };
+    }
     if (theme.style === 'natural') {
       return {
         arm: new THREE.MeshStandardMaterial({ color: theme.spinner, map: plankTexture(), roughness: 0.8 }),
@@ -419,7 +561,9 @@ function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; the
       arm: new THREE.MeshStandardMaterial({ color: theme.spinner, emissive: theme.spinner, emissiveIntensity: 1.8, toneMapped: false }),
       hub: new THREE.MeshStandardMaterial({ color: '#2b2f52', metalness: 0.8, roughness: 0.3 }),
     };
-  }, [theme]);
+  }, [theme, bark]);
+  const snow = useSnowMaterial();
+  const snowCap = useMemo(() => snowCapGeometry(), []);
   useFrame(() => {
     const t = getTime();
     layout.spinners.forEach((s, i) => {
@@ -440,6 +584,7 @@ function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; the
           <mesh material={mats.hub} castShadow={shadows}>
             <cylinderGeometry args={[hubRadius, hubRadius, height + 0.1, 16]} />
           </mesh>
+          {theme.alpine && <mesh geometry={snowCap} material={snow} position-y={height / 2 + 0.04} scale={[hubRadius * 1.04, 0.1, hubRadius * 1.04]} />}
         </group>
       ))}
     </>
@@ -447,13 +592,21 @@ function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; the
 }
 
 function Sliders({ layout, theme, getTime, shadows }: { layout: HoleLayout; theme: ThemePalette; getTime: () => number; shadows: boolean }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const mat = useMemo(
-    () => (theme.style === 'natural'
+  const refs = useRef<(THREE.Object3D | null)[]>([]);
+  const mat = useMemo(() => {
+    if (theme.alpine) {
+      // bloque de hielo: lámina con grietas, un poco traslúcido
+      const p = proceduralPair('iceSheet');
+      return new THREE.MeshStandardMaterial({
+        map: p.map, normalMap: p.normalMap, color: theme.slider, roughness: 0.12, metalness: 0.05,
+        transparent: true, opacity: 0.9, emissive: '#5fb6e0', emissiveIntensity: 0.12,
+      });
+    }
+    return theme.style === 'natural'
       ? new THREE.MeshStandardMaterial({ color: theme.slider, map: plankTexture(), roughness: 0.85 })
-      : new THREE.MeshStandardMaterial({ map: hazardTexture(), metalness: 0.4, roughness: 0.4, emissive: '#ffcc00', emissiveIntensity: 0.25 })),
-    [theme],
-  );
+      : new THREE.MeshStandardMaterial({ map: hazardTexture(), metalness: 0.4, roughness: 0.4, emissive: '#ffcc00', emissiveIntensity: 0.25 });
+  }, [theme]);
+  const snow = useSnowMaterial();
   useFrame(() => {
     const t = getTime();
     layout.sliders.forEach((s, i) => {
@@ -465,11 +618,22 @@ function Sliders({ layout, theme, getTime, shadows }: { layout: HoleLayout; them
   });
   return (
     <>
-      {layout.sliders.map((s, i) => (
-        <mesh key={i} ref={(m) => (refs.current[i] = m)} material={mat} castShadow={shadows} receiveShadow={shadows}>
-          <boxGeometry args={s.size} />
-        </mesh>
-      ))}
+      {layout.sliders.map((s, i) =>
+        theme.alpine ? (
+          <group key={i} ref={(m) => (refs.current[i] = m)}>
+            <mesh material={mat} castShadow={shadows} receiveShadow={shadows}>
+              <boxGeometry args={s.size} />
+            </mesh>
+            <mesh material={snow} position-y={s.size[1] / 2 + 0.03} castShadow={shadows}>
+              <boxGeometry args={[s.size[0] * 0.96, 0.07, s.size[2] * 0.96]} />
+            </mesh>
+          </group>
+        ) : (
+          <mesh key={i} ref={(m) => (refs.current[i] = m)} material={mat} castShadow={shadows} receiveShadow={shadows}>
+            <boxGeometry args={s.size} />
+          </mesh>
+        ),
+      )}
     </>
   );
 }

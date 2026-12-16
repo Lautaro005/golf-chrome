@@ -8,6 +8,7 @@ import type { HoleLayout } from '../game/levels/layout';
 import { CourseView } from './CourseView';
 import { Lights, OrbitaScenery, ReflectionEnv, SkyDome, ValleScenery } from './Environment';
 import { BosqueScenery } from './scenery/Bosque';
+import { CumbresScenery } from './scenery/Cumbres';
 import { DesiertoScenery } from './scenery/Desierto';
 import type { ThemePalette } from './theme';
 
@@ -61,5 +62,7 @@ function Scenery({ layout, theme, center, size, seed, high }: {
       return <BosqueScenery layout={layout} groundY={groundY} seed={seed} high={high} />;
     case 'desierto':
       return <DesiertoScenery layout={layout} groundY={groundY} seed={seed} high={high} />;
+    case 'cumbres':
+      return <CumbresScenery layout={layout} groundY={groundY} seed={seed} high={high} />;
   }
 }

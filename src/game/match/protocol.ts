@@ -15,6 +15,8 @@ export interface RoomSettings {
   /** Colisión entre pelotas. */
   collisions: boolean;
   maxPlayers: number;
+  /** Tutorial guiado (solo sin conexión): sin reloj ni tope de golpes. */
+  tutorial?: boolean;
 }
 
 export interface PlayerPublic {

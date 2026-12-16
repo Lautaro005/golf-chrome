@@ -42,8 +42,8 @@ export const PHYS = {
   wallRestitution: 0.62,
   floorRestitution: 0.05,
   ballRestitution: 0.75,
-  /** Bumpers: velocidad normal mínima de salida. */
-  bumperSpeed: 8.5,
+  /** Bumpers (hongos, cactus): velocidad normal mínima de salida. 0.1.2: +25 % (antes 8.5). */
+  bumperSpeed: 10.6,
   /** Boost: velocidad objetivo y aceleración. */
   boostSpeed: 14,
   boostAccel: 70,
@@ -94,7 +94,7 @@ export const RULES = {
 };
 
 export const NET = {
-  protocol: 2,
+  protocol: 3,
   appId: 'golf-chrome.game/v1',
   /** Snapshots por segundo enviados a la red. */
   snapRate: 20,

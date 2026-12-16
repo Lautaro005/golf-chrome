@@ -8,11 +8,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
 import { useApp } from './state/store';
+import { view } from './render/viewState';
 
 // ?debug en la URL: expone el estado en window.golf para probar desde la consola
 // (ej: golf.session().host.debug.sim.placeBall(...)). No se activa en uso normal.
 if (new URLSearchParams(location.search).has('debug')) {
-  (window as unknown as { golf: unknown }).golf = { store: useApp, session: () => useApp.getState().session };
+  (window as unknown as { golf: unknown }).golf = { store: useApp, session: () => useApp.getState().session, view };
 }
 
 createRoot(document.getElementById('root')!).render(

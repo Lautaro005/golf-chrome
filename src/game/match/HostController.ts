@@ -5,6 +5,9 @@
 import { NET, PHYS, RULES } from '../constants';
 import { isBallStyle, DEFAULT_BALL } from '../balls';
 import { COURSES, getCourse } from '../levels/courses';
+
+/** El tutorial no tiene reloj: un día alcanza. */
+const TUTORIAL_TIME = 24 * 3600 * 1000;
 import { parseHole } from '../levels/layout';
 import { Simulation, type SimEvent } from '../sim/Simulation';
 import type { Rapier } from '../sim/rapier';
@@ -13,7 +16,7 @@ import {
   type Channel, type GameEvent, type HelloMsg, type Phase, type PlayerHole, type PlayerPublic,
   type ProfileMsg, type RoomSettings, type RoomState, type Snap, type SwingMsg,
 } from './protocol';
-import { missedScore, timeoutScore } from './scoring';
+import { holeTimeScale, maxStrokesFor, missedScore, timeoutScore } from './scoring';
 
 export type Emit = (channel: Channel, data: unknown, to?: string) => void;
 
@@ -221,10 +224,12 @@ export class HostController {
   private checkMax(id: string) {
     const c = this.cur[id];
     if (!c || c.done || c.holed) return;
-    if (c.strokes >= RULES.maxStrokes && this.sim?.status(id) !== 'moving') {
+    if (this.settings.tutorial) return;
+    const max = maxStrokesFor(this.pars[this.holeIdx] ?? 3);
+    if (c.strokes >= max && this.sim?.status(id) !== 'moving') {
       c.done = true;
       c.end = 'max';
-      c.strokes = RULES.maxStrokes;
+      c.strokes = max;
       this.sim?.removeBall(id);
       const p = this.players.get(id);
       if (p) this.event({ type: 'maxed', slot: p.slot });
@@ -309,12 +314,21 @@ export class HostController {
         c.strokes = timeoutScore(c.strokes, par);
       }
       const arr = (this.scores[p.id] ??= this.holeOrder.map(() => null));
-      arr[this.holeIdx] = Math.min(RULES.maxStrokes, c.strokes);
+      arr[this.holeIdx] = this.settings.tutorial ? c.strokes : Math.min(maxStrokesFor(par), c.strokes);
     }
     if (timeUp) this.event({ type: 'timeup' });
     this.phase = 'results';
-    this.phaseEndsAt = this.now() + RULES.resultsMs;
+    this.phaseEndsAt = this.now() + (this.settings.tutorial ? 1200 : RULES.resultsMs);
     this.dirty = true;
+  }
+
+  /**
+   * Tiempo del hoyo actual: el de la sala para par 3 o menos y +20 % por cada golpe de par extra
+   * (los hoyos largos de par 6-8 necesitan más tiempo para tirar con calma).
+   */
+  holeTimeMs(): number {
+    const par = this.pars[this.holeIdx] ?? 3;
+    return Math.round(this.settings.timeLimit * holeTimeScale(par)) * 1000;
   }
 
   private checkHoleEnd() {
@@ -337,7 +351,7 @@ export class HostController {
 
     if (this.phase === 'intro' && now >= this.phaseEndsAt) {
       this.phase = 'play';
-      this.phaseEndsAt = now + this.settings.timeLimit * 1000;
+      this.phaseEndsAt = now + (this.settings.tutorial ? TUTORIAL_TIME : this.holeTimeMs());
       this.dirty = true;
     }
 

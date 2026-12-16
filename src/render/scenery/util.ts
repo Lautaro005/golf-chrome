@@ -116,6 +116,25 @@ export function worldUv(g: THREE.BufferGeometry, scale = 1) {
  * Hace que el material se "disuelva" (tramado) cuando está a menos de `end` unidades de la
  * cámara: así un árbol o una roca nunca tapan la pelota cuando la cámara pasa cerca.
  */
+/** Le saca color a la textura (`map`) antes de multiplicarla por el color del material (roca marrón → granito gris). */
+export function desaturateMap<M extends THREE.Material>(mat: M, amount: number): M {
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey?.bind(mat);
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev?.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#ifdef USE_MAP
+        vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+        sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, vec3( dot( sampledDiffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), ${amount.toFixed(2)} );
+        diffuseColor *= sampledDiffuseColor;
+      #endif`,
+    );
+  };
+  mat.customProgramCacheKey = () => `desat${amount.toFixed(2)}|${prevKey ? prevKey() : ''}`;
+  return mat;
+}
+
 export function cameraFade<M extends THREE.Material>(mat: M, start = 1.2, end = 3.2): M {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey?.bind(mat);
