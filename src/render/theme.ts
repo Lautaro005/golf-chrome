@@ -3,6 +3,7 @@
 import type { Surface } from '../game/levels/layout';
 import type { ThemeId } from '../game/levels/types';
 import type { TexName } from './assets';
+import type { ProcTex } from './textures';
 
 export type TexKind = 'grass' | 'panel' | 'sand' | 'ice' | 'hedge' | 'metal' | 'water' | 'plasma' | 'gel' | 'tee' | 'plain';
 
@@ -17,16 +18,22 @@ export interface SurfaceLook {
   emissiveIntensity?: number;
   /** Textura real (src/assets/textures) en coordenadas de mundo; reemplaza a `tex`. */
   img?: TexName;
-  /** Unidades de mundo que ocupa una repetición de `img`. */
+  /** Unidades de mundo que ocupa una repetición de `img` (o de `proc`). */
   imgScale?: number;
+  /** Textura procedural con relieve (pasto, nieve, hielo) con UV de mundo; se usa si no hay `img`. */
+  proc?: ProcTex;
+  /** 0–1: le saca color a la textura real antes de teñirla con `color` (roca marrón → granito gris). */
+  desat?: number;
 }
 
 export interface ThemePalette {
   id: ThemeId;
   /** Estilo de los objetos: madera y naturaleza, o neón espacial. */
   style: 'natural' | 'neon';
-  /** Cómo se dibujan los hongos-rebote. */
-  bumperStyle: 'cylinder' | 'mushroom' | 'cactus';
+  /** Cómo se dibujan los hongos-rebote (`rock` = roca con nieve arriba). */
+  bumperStyle: 'cylinder' | 'mushroom' | 'cactus' | 'rock';
+  /** Objetos de montaña: postes de tronco con nieve arriba y bloques móviles de hielo. */
+  alpine?: boolean;
   /** Si está, la cancha es una meseta que baja hasta el suelo, a tantas unidades bajo su punto más bajo. */
   groundDepth?: number;
   sky: [string, string, string];
@@ -55,6 +62,8 @@ export interface ThemePalette {
 }
 
 const grass = (c: string, c2: string): SurfaceLook => ({ color: c, color2: c2, tex: 'grass', roughness: 0.95, metalness: 0 });
+/** Pasto de cancha con relieve (textura procedural de 512 px con mapa de normales). */
+const turf = (c: string, c2: string): SurfaceLook => ({ color: c, color2: c2, tex: 'grass', roughness: 0.92, metalness: 0, proc: 'turf', imgScale: 2.5 });
 
 export const THEMES: Record<ThemeId, ThemePalette> = {
   valle: {
@@ -222,7 +231,8 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   cumbres: {
     id: 'cumbres',
     style: 'natural',
-    bumperStyle: 'mushroom',
+    bumperStyle: 'rock',
+    alpine: true,
     groundDepth: 7,
     sky: ['#2f6fc4', '#9cc6ee', '#eef5ff'],
     fog: { color: '#dde8f4', near: 80, far: 300 },
@@ -230,22 +240,22 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     sun: { color: '#fff4e6', intensity: 2.5 },
     ambient: 0.3,
     surfaces: {
-      grass: grass('#3f9a5c', '#389053'),
-      tee: { color: '#86cf9c', color2: '#7cc592', tex: 'tee', roughness: 0.9, metalness: 0 },
-      cup: grass('#3f9a5c', '#389053'),
+      grass: turf('#4c9c5e', '#45935a'),
+      tee: turf('#8ad49c', '#8ad49c'),
+      cup: turf('#4c9c5e', '#45935a'),
       // nieve profunda (`:`): frena como la arena
-      sand: { color: '#f6f9ff', color2: '#edf3fc', tex: 'sand', roughness: 1, metalness: 0 },
-      ice: { color: '#cdeeff', color2: '#bfe6fb', tex: 'ice', roughness: 0.08, metalness: 0.1 },
+      sand: { color: '#e6ecf4', color2: '#e1e8f1', tex: 'sand', roughness: 0.85, metalness: 0, proc: 'snow', imgScale: 3 },
+      ice: { color: '#d6f1ff', color2: '#cbeafb', tex: 'ice', roughness: 0.06, metalness: 0.1, proc: 'iceSheet', imgScale: 4 },
       water: { color: '#1d4f78', color2: '#1a4870', tex: 'plain', roughness: 0.5, metalness: 0 },
-      wall: { color: '#dfe6ef', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 2.5 },
-      boost: grass('#3f9a5c', '#389053'),
-      jump: grass('#3f9a5c', '#389053'),
-      portal: grass('#3f9a5c', '#389053'),
-      force: { color: '#e8f1fb', color2: '#dde9f7', tex: 'sand', roughness: 0.9, metalness: 0 },
+      wall: { color: '#c9d2de', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 2.5, desat: 0.8 },
+      boost: turf('#4c9c5e', '#45935a'),
+      jump: turf('#4c9c5e', '#45935a'),
+      portal: turf('#4c9c5e', '#45935a'),
+      force: { color: '#e6ecf4', color2: '#e1e8f1', tex: 'sand', roughness: 0.9, metalness: 0, proc: 'snow', imgScale: 3 },
     },
-    cliff: { color: '#cfd8e3', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 4 },
-    wallSide: { color: '#d6dee8', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 2.5 },
-    skirt: { color: '#c9d2de', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 4 },
+    cliff: { color: '#d3dbe6', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 4, desat: 0.8 },
+    wallSide: { color: '#bfc9d6', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 2.5, desat: 0.8 },
+    skirt: { color: '#ccd5e1', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 4, desat: 0.8 },
     bottom: { color: '#5b6677', tex: 'plain', roughness: 1, metalness: 0 },
     rail: { color: '#9a6a48', tex: 'plain', roughness: 0.95, metalness: 0, img: 'barkBrown', imgScale: 1.4 },
     railPost: { color: '#5c3b26', tex: 'plain', roughness: 0.9, metalness: 0 },

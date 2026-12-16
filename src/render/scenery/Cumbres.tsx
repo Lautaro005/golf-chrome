@@ -51,8 +51,8 @@ export function CumbresScenery({ layout, groundY, seed, high }: { layout: HoleLa
       <Peaks center={center} groundY={groundY} size={size} seed={seed} />
       <TreeGrove kind="pine" items={plan.frosted} bark="pineBark" leafColor="#eef6f2" shadows={high} fade={FADE} />
       <TreeGrove kind="pine" items={plan.green} bark="pineBark" leafColor="#a8cdb6" shadows={high} fade={FADE} />
-      <ModelScatter name="boulderA" items={plan.boulders.filter((_, i) => i % 2 === 0)} shadows={high} tint="#c3ccd9" />
-      <ModelScatter name="boulderB" items={[...plan.boulders.filter((_, i) => i % 2 === 1), ...plan.pebbles]} shadows={high} tint="#c3ccd9" />
+      <ModelScatter name="boulderA" items={plan.boulders.filter((_, i) => i % 2 === 0)} shadows={high} tint="#c9d2de" desat={0.8} />
+      <ModelScatter name="boulderB" items={[...plan.boulders.filter((_, i) => i % 2 === 1), ...plan.pebbles]} shadows={high} tint="#c9d2de" desat={0.8} />
       <ModelScatter name="deadTreeTrunk" items={plan.logs} shadows={high} tint="#d9d4cc" />
       <Snowfall center={center} spread={size * 0.75 + 14} count={Math.round(900 * q)} seed={seed} />
     </group>
