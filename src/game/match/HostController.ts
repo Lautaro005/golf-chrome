@@ -4,7 +4,7 @@
 
 import { NET, PHYS, RULES } from '../constants';
 import { isBallStyle, DEFAULT_BALL } from '../balls';
-import { getCourse } from '../levels/courses';
+import { COURSES, getCourse } from '../levels/courses';
 import { parseHole } from '../levels/layout';
 import { Simulation, type SimEvent } from '../sim/Simulation';
 import type { Rapier } from '../sim/rapier';
@@ -212,7 +212,7 @@ export class HostController {
     if (!c || !this.sim || this.phase !== 'play' || c.done) return;
     const evs: SimEvent[] = [];
     if (!this.sim.resetBall(id, evs)) return;
-    c.strokes += RULES.oobPenalty;
+    c.strokes += RULES.resetPenalty;
     this.dirty = true;
     this.handleSimEvents(evs);
     this.checkMax(id);
@@ -240,7 +240,7 @@ export class HostController {
     s.holeCount = Math.round(Math.min(RULES.maxHoles, Math.max(RULES.minHoles, s.holeCount)));
     s.timeLimit = Math.round(Math.min(300, Math.max(30, s.timeLimit)));
     s.maxPlayers = Math.round(Math.min(RULES.maxPlayers, Math.max(Math.max(2, this.players.size), s.maxPlayers)));
-    if (s.courseId !== 'valle' && s.courseId !== 'orbita') s.courseId = 'valle';
+    if (!Object.prototype.hasOwnProperty.call(COURSES, s.courseId)) s.courseId = 'valle';
     this.settings = s;
     this.dirty = true;
   }
@@ -384,7 +384,7 @@ export class HostController {
           }
           break;
         case 'oob':
-          if (c && !c.done) {
+          if (c && !c.done && RULES.oobPenalty) {
             c.strokes += RULES.oobPenalty;
             this.dirty = true;
           }

@@ -1,27 +1,55 @@
-# Crea una release de GitHub cuando se sube un tag de versión (vX.Y.Z).
-# Flujo: anotar los cambios en CHANGELOG.md → `npm version minor` → `git push --follow-tags`.
+# Crea una release de GitHub para un tag de versión (vX.Y.Z). Se dispara:
+# - al subir el tag a mano (`npm version patch` → `git push --follow-tags`),
+# - desde auto-tag.yml, que crea el tag solo cuando llega a main una versión nueva,
+# - o a mano con "Run workflow" indicando el tag.
+# Si la release de ese tag ya existe, no hace nada.
 name: Versiones
 
 on:
   push:
     tags: ['v*.*.*']
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag de la versión (vX.Y.Z)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag de la versión (vX.Y.Z)
+        required: true
+        type: string
 
 permissions:
   contents: write
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   release:
     name: Publicar la release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: release-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+      - name: ¿La release ya existe?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La release $TAG ya existe: no se vuelve a publicar."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v7
         with:
@@ -29,6 +57,7 @@ jobs:
           cache: npm
 
       - name: Verificar que el tag coincide con package.json
+        if: steps.exists.outputs.skip != 'true'
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG" != "v$VERSION" ]; then
@@ -38,18 +67,23 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Instalar dependencias
+        if: steps.exists.outputs.skip != 'true'
         run: npm ci
 
       - name: Typecheck
+        if: steps.exists.outputs.skip != 'true'
         run: npm run typecheck
 
       - name: Tests
+        if: steps.exists.outputs.skip != 'true'
         run: npm test
 
       - name: Build
+        if: steps.exists.outputs.skip != 'true'
         run: npm run build
 
       - name: Empaquetar el build
+        if: steps.exists.outputs.skip != 'true'
         run: |
           cd dist
           zip -qr "../golf-chrome-$TAG.zip" .
@@ -57,6 +91,7 @@ jobs:
           sha256sum "golf-chrome-$TAG.zip" > "golf-chrome-$TAG.zip.sha256"
 
       - name: Armar las notas desde el CHANGELOG
+        if: steps.exists.outputs.skip != 'true'
         run: |
           # toma la sección "## [X.Y.Z]" hasta la siguiente "## [" (sin las líneas de links del final)
           awk -v v="$VERSION" '
@@ -78,10 +113,11 @@ jobs:
           cat notes.md
 
       - name: Crear la release
+        if: steps.exists.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ARGS=(--title "Golf Chrome $TAG" --notes-file notes.md --verify-tag)
           if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then ARGS+=(--generate-notes); fi
           case "$VERSION" in *-*) ARGS+=(--prerelease) ;; esac
-          gh release create "$TAG" "golf-chrome-$TAG.zip" "golf-chrome-$TAG.zip.sha256" "${ARGS[@]}"
+          gh release create "$TAG" "golf-chrome-$TAG.zip" "golf-chrome-$TAG.zip.sha256" --repo "$GITHUB_REPOSITORY" "${ARGS[@]}"

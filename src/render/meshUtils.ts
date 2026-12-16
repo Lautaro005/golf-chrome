@@ -26,7 +26,7 @@ export function toGeometry(m: MeshData, c1?: string, c2?: string): THREE.BufferG
 }
 
 /** Todas las barandas en una sola geometría (caras planas). */
-export function railsGeometry(rails: RailSeg[]): THREE.BufferGeometry {
+export function railsGeometry(rails: RailSeg[], uScale = 1): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const faces = [
@@ -44,7 +44,8 @@ export function railsGeometry(rails: RailSeg[]): THREE.BufferGeometry {
     for (const f of faces) {
       const [a, b, c, d] = f.map(v);
       pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-      uv.push(0, 0, len, 0, len, 1, 0, 0, len, 1, 0, 1);
+      const L = len * uScale;
+      uv.push(0, 0, L, 0, L, 1, 0, 0, L, 1, 0, 1);
     }
   }
   const g = new THREE.BufferGeometry();

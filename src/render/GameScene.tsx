@@ -31,7 +31,7 @@ function HoleScene({ client, hole, high }: { client: ClientController; hole: Hol
   const cup = hole.layout.cup;
   return (
     <>
-      <World layout={hole.layout} geo={hole.geo} theme={theme} getTime={() => client.renderTime()} high={high} seed={hole.courseHole + 1} />
+      <World layout={hole.layout} geo={hole.geo} theme={theme} getTime={() => client.renderTime()} high={high} seed={hole.courseHole + 1} holeNumber={hole.holeIdx + 1} />
       <Balls client={client} players={players} selfId={client.selfId} cup={cup} />
       <AimGuide client={client} layout={hole.layout} />
       <CameraRig client={client} layout={hole.layout} holeKey={hole.key} />

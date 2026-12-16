@@ -18,9 +18,13 @@
 
 - **Multijugador de hasta 8 personas**, todos jugando el hoyo a la vez. Las pelotas chocan entre sí (se puede apagar).
 - **Salas con código, link de invitación y contraseña opcional.** También hay **práctica solo**, sin conexión.
-- **2 mapas de 25 hoyos cada uno:**
+- **4 mapas de 25 hoyos cada uno (100 hoyos):**
   - 🌿 **Valle Esmeralda**: islas de pasto sobre las nubes, agua, arena, molinos, rampas y terrazas.
   - 🌌 **Órbita Neón**: hielo, portales, trampolines, campos de fuerza y obstáculos que se mueven.
+  - 🌲 **Bosque Antiguo**: mesetas de roca con musgo entre pinos gigantes, arroyos, hongos, troncos huecos y saltos sobre quebradas.
+  - 🏜️ **Cañón del Sol**: mesetas de arenisca sobre las dunas, salares, viento de arena, oasis, cuevas y cañones.
+- **Hoyos largos con atajos de trickshot** en Bosque y Cañón: rampas que vuelan sobre quebradas, trampolines, flechas y portales. El camino seguro siempre existe; el atajo ahorra golpes si sale.
+- **Escenarios con modelos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com)), árboles que se mueven con el viento y un hoyo con bandera de tela que flamea.
 - **Partidas de 9 a 25 hoyos**, en orden o al azar, con **1:30 por hoyo** (configurable).
 - **Modo espectador:** cuando embocás, mirás a los que siguen jugando. En el hoyo siguiente todos vuelven a jugar.
 - **Tabla de puntajes** (Tab), resultados de cada hoyo y podio al final.
@@ -28,7 +32,11 @@
 
 <table>
   <tr>
-    <td><img src="docs/sala.jpg" alt="Configuración de la sala"></td>
+    <td><img src="docs/bosque.jpg" alt="Un hoyo de Bosque Antiguo"></td>
+    <td><img src="docs/desierto.jpg" alt="Un hoyo de Cañón del Sol"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/sala.jpg" alt="Configuración de la sala con los 4 mapas"></td>
     <td><img src="docs/juego.jpg" alt="Un hoyo de Órbita Neón"></td>
   </tr>
 </table>
@@ -57,7 +65,8 @@ En **Ajustes** podés cambiar a modo "swing" (la fuerza sale de la velocidad del
 
 ### Reglas
 
-- Máximo **12 golpes** por hoyo. Caerse al agua o al vacío, o reiniciar con R, suma **+1**.
+- Máximo **12 golpes** por hoyo.
+- Caerse al agua o al vacío **no suma golpes de castigo**: la pelota vuelve al último lugar donde estaba quieta (el tiro sí cuenta). Reiniciar con R suma **+1**.
 - Si se acaba el tiempo, se anotan tus golpes **+2**, con un mínimo de par+2 y un máximo de 12.
 - Quien entra con la partida empezada juega desde el hoyo actual y suma par+3 en cada hoyo que se perdió.
 - Gana el que tenga **menos golpes en total**.
@@ -68,7 +77,7 @@ Es una página estática: no hay servidor del juego.
 
 - **Conexión:** los jugadores se encuentran a través de relays públicos (Nostr) con [Trystero](https://github.com/dmotz/trystero). Después la partida va **directo entre navegadores** por WebRTC.
 - **Física:** el navegador del **anfitrión** corre la física ([Rapier](https://rapier.rs/)) y manda el estado 20 veces por segundo. Los demás mandan sus tiros y ven la partida interpolada.
-- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Los sonidos se sintetizan en el momento, sin archivos de audio.
+- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Rocas, helechos, troncos y texturas son assets CC0 de [Poly Haven](https://polyhaven.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los pinos, cactus y arbustos se generan por código con esas cortezas y hojas. Los sonidos se sintetizan en el momento, sin archivos de audio.
 
 **Límites:**
 - Si el anfitrión se va, la partida termina.
@@ -91,12 +100,13 @@ Se abre en http://localhost:5199.
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo con recarga en vivo |
-| `npm test` | Tests: física, partida en red simulada y validación de los 50 hoyos |
+| `npm test` | Tests: física, partida en red simulada y validación de los 100 hoyos |
 | `npm run typecheck` | Chequeo de tipos de TypeScript |
 | `npm run build` | Build de producción en `dist/` |
 | `npm run preview` | Sirve el build para probarlo |
 | `npx tsx scripts/check-levels.ts` | Valida el formato de los hoyos y que se puedan completar |
 | `npm run solve` | Un bot juega cada hoyo con la física real y dice si el par está bien |
+| `npx tsx scripts/measure-power.ts` | Mide cuánto rueda la pelota con cada potencia (para calibrar `powerFor`) |
 
 Para probar:
 - **Multijugador en una sola compu:** abrí `http://localhost:5199/?net=local` en dos pestañas. Una crea la sala y la otra abre el link de invitación.
@@ -110,8 +120,10 @@ La documentación técnica (arquitectura, formato de los hoyos, cómo agregar ma
 src/
   game/      lógica pura en TypeScript: física, reglas, partida, hoyos (testeable sin navegador)
     levels/courses/   los 25 hoyos de cada mapa, dibujados en ASCII
+  assets/    modelos (.glb) y texturas (.webp) CC0, con sus créditos
   net/       conexión: Trystero (online), BroadcastChannel (?net=local) y sesión host/cliente
   render/    escena 3D con React Three Fiber
+    scenery/  escenarios: árboles, cactus y modelos instanciados, suelo, partículas
   ui/        menú, sala, HUD y tablas
 tests/       tests con Vitest
 scripts/     validador de hoyos y bot que los juega
@@ -124,21 +136,20 @@ Todo lo hacen los workflows de GitHub Actions (`.github/workflows/`):
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
 | **Página** (`pages.yml`) | Push a `main` y pull requests | Typecheck, tests y build. Si es un push a `main`, publica `dist/` en GitHub Pages. |
-| **Versiones** (`release.yml`) | Al subir un tag `vX.Y.Z` | Verifica que el tag coincida con `package.json`, corre los tests, arma un zip con el build y crea la release con las notas del [CHANGELOG](CHANGELOG.md). |
+| **Tag automático** (`auto-tag.yml`) | Push a `main` | Lee la versión de `package.json`. Si el tag `vX.Y.Z` no existe, lo crea y publica la release (llama a `release.yml`). |
+| **Versiones** (`release.yml`) | Al subir un tag `vX.Y.Z`, desde `auto-tag.yml` o a mano | Verifica que el tag coincida con `package.json`, corre los tests, arma un zip con el build y crea la release con las notas del [CHANGELOG](CHANGELOG.md). Si la release ya existe, no hace nada. |
 
 Para sacar una versión nueva:
 
-1. Anotá los cambios en `CHANGELOG.md` bajo `## [Sin publicar]`. Cambiá ese título por la versión y la fecha (por ejemplo `## [0.2.0] - 2027-01-10`) y commiteá.
-2. Subí la versión y creá el tag:
+1. Anotá los cambios en `CHANGELOG.md` bajo `## [Sin publicar]`. Cambiá ese título por la versión y la fecha (por ejemplo `## [0.2.0] - 2027-01-10`).
+2. Subí la versión en `package.json` (y `package-lock.json`) sin crear el tag:
    ```bash
-   npm version minor
+   npm version minor --no-git-tag-version
    ```
-   Usá `patch` para arreglos, `minor` para cosas nuevas y `major` para cambios grandes. El comando actualiza `package.json` y crea el commit y el tag `v0.2.0`.
-3. Subí todo:
-   ```bash
-   git push --follow-tags
-   ```
-   La página se actualiza sola y la release aparece en **Releases**. La versión se ve abajo en el menú del juego.
+   Usá `patch` para arreglos, `minor` para cosas nuevas y `major` para cambios grandes.
+3. Commiteá y llevá el cambio a `main` (push directo o merge de un PR). **El tag y la release se crean solos** cuando llega a `main`, y la página se actualiza. La versión se ve abajo en el menú del juego.
+
+Esto funciona igual si el cambio lo hace Claude Code en la nube: alcanza con que el PR suba la versión y el CHANGELOG. También se puede seguir haciendo a mano (`npm version minor` + `git push --follow-tags`); en ese caso el tag ya existe y `auto-tag.yml` no hace nada.
 
 Si cambiás los mensajes de red (`src/game/match/protocol.ts`), subí también `NET.protocol` en `src/game/constants.ts`. Así una pestaña vieja no puede entrar a una sala nueva: le avisa que actualice la página.
 
@@ -150,4 +161,4 @@ Para reportar una vulnerabilidad, mirá [SECURITY.md](SECURITY.md). No abras un 
 
 ## Licencia
 
-[MIT](LICENSE). Golf Chrome es un juego original: los hoyos, los gráficos y los sonidos están hechos para este proyecto.
+[MIT](LICENSE). Golf Chrome es un juego original: los hoyos, los gráficos y los sonidos están hechos para este proyecto. Los modelos y texturas de `src/assets/` son CC0 de [Poly Haven](https://polyhaven.com) (ver [CREDITS.md](src/assets/CREDITS.md)).

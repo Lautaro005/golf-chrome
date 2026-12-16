@@ -4,14 +4,19 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { GRID, PHYS } from '../game/constants';
-import type { HoleGeometry } from '../game/levels/geometry';
+import { GRID } from '../game/constants';
+import type { HoleGeometry, MeshData } from '../game/levels/geometry';
 import { sliderPos, spinnerAngle, SPINNER_DIMS, type Cell, type HoleLayout, type Surface } from '../game/levels/layout';
 import { cellDecalGeometry, dirTurns, railsGeometry, toGeometry } from './meshUtils';
 import {
   arrowsTexture, chevronTexture, glowEdgesTexture, glowStripeTexture, hazardTexture, plankTexture,
   ringTexture, stripesTexture, surfaceTexture, swirlTexture, waterTexture,
 } from './textures';
+import type { TexName } from './assets';
+import { useTexSet } from './assets';
+import { Cup, cupCutout } from './Cup';
+import { barrelCactusGeometry, cactusTexture } from './scenery/flora';
+import { worldUv } from './scenery/util';
 import type { SurfaceLook, ThemePalette } from './theme';
 
 interface Props {
@@ -20,12 +25,17 @@ interface Props {
   theme: ThemePalette;
   getTime: () => number;
   shadows?: boolean;
+  /** Número que se dibuja en la bandera. */
+  holeNumber?: number;
 }
 
-function lookMaterial(look: SurfaceLook, theme: ThemePalette, opts: { vertexColors?: boolean; glow?: 'edges' | 'stripe' } = {}) {
-  const map = surfaceTexture(look.tex);
+type TexPair = { map: THREE.Texture; normalMap?: THREE.Texture };
+
+function lookMaterial(look: SurfaceLook, theme: ThemePalette, opts: { vertexColors?: boolean; glow?: 'edges' | 'stripe'; img?: TexPair } = {}) {
+  const map = opts.img ? opts.img.map : surfaceTexture(look.tex);
   const m = new THREE.MeshStandardMaterial({
     ...(map ? { map } : {}),
+    ...(opts.img?.normalMap ? { normalMap: opts.img.normalMap, normalScale: new THREE.Vector2(0.9, 0.9) } : {}),
     color: opts.vertexColors ? '#ffffff' : look.color,
     vertexColors: !!opts.vertexColors,
     roughness: look.roughness,
@@ -34,36 +44,64 @@ function lookMaterial(look: SurfaceLook, theme: ThemePalette, opts: { vertexColo
   if (look.emissive) {
     m.emissive = new THREE.Color(look.emissive);
     m.emissiveIntensity = look.emissiveIntensity ?? 0.5;
-    if (theme.id === 'orbita' && opts.glow) m.emissiveMap = opts.glow === 'edges' ? glowEdgesTexture() : glowStripeTexture();
+    if (theme.style === 'neon' && opts.glow) m.emissiveMap = opts.glow === 'edges' ? glowEdgesTexture() : glowStripeTexture();
   }
   return m;
 }
 
-export function CourseView({ layout, geo, theme, getTime, shadows = true }: Props) {
+/** Copia de una malla con los vértices que estaban en `from` bajados a `to`. */
+function stretchDown(m: MeshData, from: number, to: number): MeshData {
+  const positions = m.positions.slice();
+  for (let i = 1; i < positions.length; i += 3) if (Math.abs(positions[i] - from) < 1e-4) positions[i] = to;
+  return { ...m, positions };
+}
+
+/** Texturas reales que usa el tema en la cancha (se cargan con Suspense). */
+function useThemeImages(theme: ThemePalette) {
+  return useTexSet({
+    ...Object.fromEntries((Object.keys(theme.surfaces) as Surface[]).map((k) => [k, theme.surfaces[k].img])),
+    cliff: theme.cliff.img,
+    wallSide: theme.wallSide.img,
+    skirt: theme.skirt.img,
+    rail: theme.rail.img,
+  } as Record<string, TexName | undefined>);
+}
+
+export function CourseView({ layout, geo, theme, getTime, shadows = true, holeNumber }: Props) {
+  const imgs = useThemeImages(theme);
   const built = useMemo(() => {
     const tops = (Object.entries(geo.tops) as [Surface, (typeof geo.tops)[Surface]][]).map(([surface, mesh]) => {
       const look = theme.surfaces[surface];
-      const glow = theme.id === 'orbita' && (surface === 'wall' || surface === 'tee') ? 'edges' : undefined;
-      return {
-        surface,
-        geometry: toGeometry(mesh!, look.color, look.color2),
-        material: lookMaterial(look, theme, { vertexColors: true, glow }),
-      };
+      const glow = theme.style === 'neon' && (surface === 'wall' || surface === 'tee') ? 'edges' : undefined;
+      const img = imgs[surface];
+      const geometry = toGeometry(mesh!, look.color, look.color2);
+      if (img) worldUv(geometry, look.imgScale ?? 2);
+      const material = lookMaterial(look, theme, { vertexColors: true, glow, img });
+      if (surface === 'cup') cupCutout(material, layout.cup);
+      return { surface, geometry, material };
     });
-    const cliffs = geo.cliffs.indices.length ? toGeometry(geo.cliffs) : null;
-    const wallSides = geo.wallSides.indices.length ? toGeometry(geo.wallSides) : null;
-    const skirts = geo.skirts.indices.length ? toGeometry(geo.skirts) : null;
-    const bottom = geo.bottom.indices.length ? toGeometry(geo.bottom) : null;
-    const rails = geo.rails.length ? railsGeometry(geo.rails) : null;
+    const side = (m: MeshData, look: SurfaceLook) => {
+      if (!m.indices.length) return null;
+      const g = toGeometry(m);
+      if (look.img) worldUv(g, look.imgScale ?? 3);
+      return g;
+    };
+    const cliffs = side(geo.cliffs, theme.cliff);
+    const wallSides = side(geo.wallSides, theme.wallSide);
+    // en los temas con suelo, los faldones bajan hasta el piso: la cancha queda como una meseta
+    const ground = theme.groundDepth ? layout.minY - theme.groundDepth : null;
+    const skirts = side(ground === null ? geo.skirts : stretchDown(geo.skirts, geo.bottomY, ground), theme.skirt);
+    const bottom = geo.bottom.indices.length && ground === null ? toGeometry(geo.bottom) : null;
+    const rails = geo.rails.length ? railsGeometry(geo.rails, theme.rail.img ? 1 / (theme.rail.imgScale ?? 1.4) : 1) : null;
     const mats = {
-      cliff: lookMaterial(theme.cliff, theme, { glow: 'stripe' }),
-      wallSide: lookMaterial(theme.wallSide, theme, { glow: 'stripe' }),
-      skirt: lookMaterial(theme.skirt, theme, { glow: 'stripe' }),
+      cliff: lookMaterial(theme.cliff, theme, { glow: 'stripe', img: imgs.cliff }),
+      wallSide: lookMaterial(theme.wallSide, theme, { glow: 'stripe', img: imgs.wallSide }),
+      skirt: lookMaterial(theme.skirt, theme, { glow: 'stripe', img: imgs.skirt }),
       bottom: lookMaterial(theme.bottom, theme),
-      rail: lookMaterial(theme.rail, theme),
+      rail: lookMaterial(theme.rail, theme, { img: imgs.rail }),
     };
     mats.rail.side = THREE.DoubleSide;
-    if (theme.id === 'valle') {
+    if (theme.id === 'valle' && !imgs.cliff) {
       mats.cliff.map = stripesTexture('#ffffff', '#e2d6cc', 6);
       mats.skirt.map = stripesTexture('#ffffff', '#d9cbbf', 5);
     }
@@ -78,7 +116,7 @@ export function CourseView({ layout, geo, theme, getTime, shadows = true }: Prop
     const jumps = layout.cells.filter((c) => c.surface === 'jump');
     const forces = layout.cells.filter((c) => c.force !== undefined);
     return { tops, cliffs, wallSides, skirts, bottom, rails, mats, water, waterCells, boosts, jumps, forces };
-  }, [layout, geo, theme]);
+  }, [layout, geo, theme, imgs]);
 
   return (
     <group>
@@ -87,12 +125,12 @@ export function CourseView({ layout, geo, theme, getTime, shadows = true }: Prop
       ))}
       {built.cliffs && <mesh geometry={built.cliffs} material={built.mats.cliff} receiveShadow={shadows} />}
       {built.wallSides && <mesh geometry={built.wallSides} material={built.mats.wallSide} castShadow={shadows} receiveShadow={shadows} />}
-      {built.skirts && <mesh geometry={built.skirts} material={built.mats.skirt} />}
+      {built.skirts && <mesh geometry={built.skirts} material={built.mats.skirt} receiveShadow={shadows} />}
       {built.bottom && <mesh geometry={built.bottom} material={built.mats.bottom} />}
       {built.rails && <mesh geometry={built.rails} material={built.mats.rail} castShadow={shadows} receiveShadow={shadows} />}
       <RailPosts points={geo.railPosts} theme={theme} />
       {built.water && <WaterSurface geometry={built.water} theme={theme} />}
-      <Cup layout={layout} theme={theme} />
+      <Cup layout={layout} theme={theme} holeNumber={holeNumber} shadows={shadows} />
       <Bumpers layout={layout} theme={theme} shadows={shadows} />
       <Posts layout={layout} theme={theme} shadows={shadows} />
       {built.boosts.length > 0 && <BoostPads cells={built.boosts} theme={theme} />}
@@ -164,64 +202,90 @@ function WaterSurface({ geometry, theme }: { geometry: THREE.BufferGeometry; the
   return <mesh geometry={geometry} material={mat} renderOrder={2} />;
 }
 
-function Cup({ layout, theme }: { layout: HoleLayout; theme: ThemePalette }) {
-  const flag = useRef<THREE.Mesh>(null);
-  const { x, y, z } = layout.cup;
-  useFrame(({ clock }) => {
-    if (flag.current) {
-      const t = clock.elapsedTime;
-      flag.current.rotation.y = Math.sin(t * 2.2) * 0.18;
-      flag.current.scale.x = 1 + Math.sin(t * 5.1) * 0.06;
+let mushroomTex: THREE.CanvasTexture | null = null;
+/** Sombrero de hongo: rojo con lunares blancos (se mapea en la media esfera). */
+function mushroomCapTexture(base: string, dot: string): THREE.CanvasTexture {
+  if (mushroomTex) return mushroomTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, base);
+  grd.addColorStop(1, '#7a1d14');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 128);
+  let s = 7;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    const x = r() * 256;
+    const y = 10 + r() * 90;
+    const rad = 5 + r() * 9;
+    g.fillStyle = dot;
+    for (const ox of [-256, 0, 256]) {
+      g.beginPath();
+      g.ellipse(x + ox, y, rad * 0.9, rad * (0.45 + y / 200), 0, 0, Math.PI * 2);
+      g.fill();
     }
-  });
-  const r = PHYS.cupRadius;
-  return (
-    <group position={[x, y, z]}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
-        <circleGeometry args={[r, 40]} />
-        <meshBasicMaterial color="#05060a" />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.014}>
-        <ringGeometry args={[r, r + 0.07, 40]} />
-        <meshStandardMaterial color={theme.cupRing} emissive={theme.cupRing} emissiveIntensity={theme.id === 'orbita' ? 1.4 : 0.15} />
-      </mesh>
-      <mesh position-y={1.1}>
-        <cylinderGeometry args={[0.03, 0.03, 2.2, 8]} />
-        <meshStandardMaterial color="#f5f5f5" metalness={0.4} roughness={0.3} />
-      </mesh>
-      <group position={[0, 1.95, 0]}>
-        <mesh ref={flag} position={[0.42, 0, 0]}>
-          <planeGeometry args={[0.84, 0.5, 6, 1]} />
-          <meshStandardMaterial color={theme.flag} emissive={theme.flag} emissiveIntensity={theme.id === 'orbita' ? 1.2 : 0.2} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
-    </group>
-  );
+  }
+  mushroomTex = new THREE.CanvasTexture(c);
+  mushroomTex.colorSpace = THREE.SRGBColorSpace;
+  return mushroomTex;
 }
 
 function Bumpers({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean }) {
   const mats = useMemo(() => {
     const body = new THREE.MeshStandardMaterial({ map: stripesTexture(theme.bumper[0], theme.bumper[1], 6), roughness: 0.4 });
-    const top = new THREE.MeshStandardMaterial({ color: theme.bumper[0], emissive: theme.bumper[0], emissiveIntensity: theme.id === 'orbita' ? 1.5 : 0.35, roughness: 0.3 });
-    return { body, top };
+    const top = new THREE.MeshStandardMaterial({ color: theme.bumper[0], emissive: theme.bumper[0], emissiveIntensity: theme.style === 'neon' ? 1.5 : 0.35, roughness: 0.3 });
+    const stem = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.8 });
+    const cap = new THREE.MeshStandardMaterial({ map: mushroomCapTexture(theme.bumper[0], theme.bumper[1]), roughness: 0.45, emissive: theme.bumper[0], emissiveIntensity: 0.08 });
+    const gill = new THREE.MeshStandardMaterial({ color: '#d9c7a4', roughness: 1, side: THREE.DoubleSide });
+    const cactus = new THREE.MeshStandardMaterial({ map: cactusTexture(), roughness: 0.7 });
+    const flower = new THREE.MeshStandardMaterial({ color: theme.bumper[1], emissive: theme.bumper[1], emissiveIntensity: 0.25, roughness: 0.6 });
+    return { body, top, stem, cap, gill, cactus, flower };
   }, [theme]);
-  const group = useRef<THREE.Group>(null);
+  const barrel = useMemo(() => barrelCactusGeometry(), []);
   useFrame(({ clock }) => {
-    mats.top.emissiveIntensity = (theme.id === 'orbita' ? 1.2 : 0.25) + Math.sin(clock.elapsedTime * 4) * 0.2;
+    mats.top.emissiveIntensity = (theme.style === 'neon' ? 1.2 : 0.25) + Math.sin(clock.elapsedTime * 4) * 0.2;
   });
   return (
-    <group ref={group}>
+    <group>
       {layout.bumpers.map((b, i) => (
         <group key={i} position={[b.x, b.y, b.z]}>
-          <mesh position-y={0.3} material={mats.body} castShadow={shadows}>
-            <cylinderGeometry args={[b.r, b.r * 1.05, 0.6, 24]} />
-          </mesh>
-          <mesh position-y={0.62} material={mats.top}>
-            <cylinderGeometry args={[b.r * 0.85, b.r, 0.08, 24]} />
-          </mesh>
-          <mesh position-y={0.32} rotation-x={Math.PI / 2} material={mats.top}>
-            <torusGeometry args={[b.r + 0.02, 0.05, 8, 28]} />
-          </mesh>
+          {theme.bumperStyle === 'mushroom' ? (
+            <>
+              <mesh position-y={0.3} material={mats.stem} castShadow={shadows}>
+                <cylinderGeometry args={[b.r * 0.92, b.r, 0.6, 20]} />
+              </mesh>
+              <mesh position-y={0.55} scale={[1.35, 0.75, 1.35]} material={mats.cap} castShadow={shadows}>
+                <sphereGeometry args={[b.r, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+              </mesh>
+              <mesh position-y={0.552} rotation-x={Math.PI / 2} material={mats.gill}>
+                <ringGeometry args={[b.r * 0.9, b.r * 1.35, 28]} />
+              </mesh>
+            </>
+          ) : theme.bumperStyle === 'cactus' ? (
+            <>
+              <mesh geometry={barrel} scale={[b.r, 0.55, b.r]} position-y={-0.12} material={mats.cactus} castShadow={shadows} />
+              {[0, 1, 2, 3, 4].map((k) => (
+                <mesh key={k} position={[Math.cos(k * 1.26) * b.r * 0.16, 0.66, Math.sin(k * 1.26) * b.r * 0.16]} material={mats.flower}>
+                  <sphereGeometry args={[0.07, 8, 6]} />
+                </mesh>
+              ))}
+            </>
+          ) : (
+            <>
+              <mesh position-y={0.3} material={mats.body} castShadow={shadows}>
+                <cylinderGeometry args={[b.r, b.r * 1.05, 0.6, 24]} />
+              </mesh>
+              <mesh position-y={0.62} material={mats.top}>
+                <cylinderGeometry args={[b.r * 0.85, b.r, 0.08, 24]} />
+              </mesh>
+              <mesh position-y={0.32} rotation-x={Math.PI / 2} material={mats.top}>
+                <torusGeometry args={[b.r + 0.02, 0.05, 8, 28]} />
+              </mesh>
+            </>
+          )}
         </group>
       ))}
     </group>
@@ -230,7 +294,7 @@ function Bumpers({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemeP
 
 function Posts({ layout, theme, shadows }: { layout: HoleLayout; theme: ThemePalette; shadows: boolean }) {
   const mat = useMemo(
-    () => (theme.id === 'valle'
+    () => (theme.style === 'natural'
       ? new THREE.MeshStandardMaterial({ color: '#8a5a33', map: plankTexture(), roughness: 0.9 })
       : new THREE.MeshStandardMaterial({ color: '#3b4270', metalness: 0.7, roughness: 0.3, emissive: '#7b5cff', emissiveIntensity: 0.4, emissiveMap: glowStripeTexture() })),
     [theme],
@@ -345,7 +409,7 @@ function Portals({ layout, theme }: { layout: HoleLayout; theme: ThemePalette })
 function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; theme: ThemePalette; getTime: () => number; shadows: boolean }) {
   const refs = useRef<(THREE.Group | null)[]>([]);
   const mats = useMemo(() => {
-    if (theme.id === 'valle') {
+    if (theme.style === 'natural') {
       return {
         arm: new THREE.MeshStandardMaterial({ color: theme.spinner, map: plankTexture(), roughness: 0.8 }),
         hub: new THREE.MeshStandardMaterial({ color: '#d9d9d9', metalness: 0.7, roughness: 0.3 }),
@@ -385,7 +449,7 @@ function Spinners({ layout, theme, getTime, shadows }: { layout: HoleLayout; the
 function Sliders({ layout, theme, getTime, shadows }: { layout: HoleLayout; theme: ThemePalette; getTime: () => number; shadows: boolean }) {
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const mat = useMemo(
-    () => (theme.id === 'valle'
+    () => (theme.style === 'natural'
       ? new THREE.MeshStandardMaterial({ color: theme.slider, map: plankTexture(), roughness: 0.85 })
       : new THREE.MeshStandardMaterial({ map: hazardTexture(), metalness: 0.4, roughness: 0.4, emissive: '#ffcc00', emissiveIntensity: 0.25 })),
     [theme],

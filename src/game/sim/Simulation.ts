@@ -220,14 +220,15 @@ export class Simulation {
   }
 
   /** Coloca una pelota en reposo en una posición (solver / tests). */
-  placeBall(id: string, x: number, y: number, z: number): void {
+  /** Mueve la pelota a mano (bot, tests, ?debug). Con `setSafe` falso no cambia el lugar de reaparición. */
+  placeBall(id: string, x: number, y: number, z: number, setSafe = true): void {
     const b = this.balls.get(id);
     if (!b) return;
     b.body.setEnabled(true);
     b.body.setTranslation({ x, y, z }, true);
     b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     b.status = 'rest';
-    b.safe = { x, y, z };
+    if (setSafe) b.safe = { x, y, z };
     b.restTimer = 0;
     b.tp++;
   }

@@ -2,6 +2,7 @@
 
 import type { Surface } from '../game/levels/layout';
 import type { ThemeId } from '../game/levels/types';
+import type { TexName } from './assets';
 
 export type TexKind = 'grass' | 'panel' | 'sand' | 'ice' | 'hedge' | 'metal' | 'water' | 'plasma' | 'gel' | 'tee' | 'plain';
 
@@ -14,10 +15,20 @@ export interface SurfaceLook {
   metalness: number;
   emissive?: string;
   emissiveIntensity?: number;
+  /** Textura real (src/assets/textures) en coordenadas de mundo; reemplaza a `tex`. */
+  img?: TexName;
+  /** Unidades de mundo que ocupa una repetición de `img`. */
+  imgScale?: number;
 }
 
 export interface ThemePalette {
   id: ThemeId;
+  /** Estilo de los objetos: madera y naturaleza, o neón espacial. */
+  style: 'natural' | 'neon';
+  /** Cómo se dibujan los hongos-rebote. */
+  bumperStyle: 'cylinder' | 'mushroom' | 'cactus';
+  /** Si está, la cancha es una meseta que baja hasta el suelo, a tantas unidades bajo su punto más bajo. */
+  groundDepth?: number;
   sky: [string, string, string];
   fog: { color: string; near: number; far: number };
   hemi: { sky: string; ground: string; intensity: number };
@@ -48,6 +59,8 @@ const grass = (c: string, c2: string): SurfaceLook => ({ color: c, color2: c2, t
 export const THEMES: Record<ThemeId, ThemePalette> = {
   valle: {
     id: 'valle',
+    style: 'natural',
+    bumperStyle: 'cylinder',
     sky: ['#2f7fe8', '#8cc8ff', '#ffe2bd'],
     fog: { color: '#cfe6ff', near: 70, far: 210 },
     hemi: { sky: '#cfe8ff', ground: '#5a8f3c', intensity: 0.9 },
@@ -66,9 +79,9 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
       portal: grass('#62c25a', '#53b04c'),
       force: { color: '#7fd0c8', color2: '#72c6be', tex: 'grass', roughness: 0.9, metalness: 0 },
     },
-    cliff: { color: '#8a5a36', tex: 'plain', roughness: 1, metalness: 0 },
+    cliff: { color: '#b08a6a', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 3 },
     wallSide: { color: '#2a7a35', tex: 'hedge', roughness: 1, metalness: 0 },
-    skirt: { color: '#7b5233', tex: 'plain', roughness: 1, metalness: 0 },
+    skirt: { color: '#a07c5e', tex: 'plain', roughness: 1, metalness: 0, img: 'rockFace', imgScale: 3 },
     bottom: { color: '#5b4a3d', tex: 'plain', roughness: 1, metalness: 0 },
     rail: { color: '#c98c4f', tex: 'plain', roughness: 0.75, metalness: 0 },
     railPost: { color: '#8f5a2c', tex: 'plain', roughness: 0.8, metalness: 0 },
@@ -86,6 +99,8 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
   },
   orbita: {
     id: 'orbita',
+    style: 'neon',
+    bumperStyle: 'cylinder',
     sky: ['#04020c', '#120a33', '#2a1150'],
     fog: { color: '#100826', near: 60, far: 230 },
     hemi: { sky: '#7d6bff', ground: '#120b2e', intensity: 0.8 },
@@ -121,5 +136,87 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     portal: ['#c04dff', '#3dfff0'],
     force: '#7fb6ff',
     bloom: 0.9,
+  },
+  bosque: {
+    id: 'bosque',
+    style: 'natural',
+    bumperStyle: 'mushroom',
+    groundDepth: 8,
+    sky: ['#4a83b3', '#a6c8bd', '#efe1bb'],
+    fog: { color: '#9fb9a6', near: 22, far: 115 },
+    hemi: { sky: '#e2f3e6', ground: '#3d5229', intensity: 0.85 },
+    sun: { color: '#ffe5b8', intensity: 2.55 },
+    ambient: 0.2,
+    surfaces: {
+      grass: grass('#4fb04f', '#46a346'),
+      tee: { color: '#86dc78', color2: '#7bd16d', tex: 'tee', roughness: 0.9, metalness: 0 },
+      cup: grass('#4fb04f', '#46a346'),
+      sand: { color: '#dcc390', color2: '#d3b981', tex: 'sand', roughness: 1, metalness: 0 },
+      ice: { color: '#cdeef2', color2: '#bfe6ec', tex: 'ice', roughness: 0.12, metalness: 0.1 },
+      water: { color: '#1f4236', color2: '#1c3c31', tex: 'plain', roughness: 0.6, metalness: 0 },
+      wall: { color: '#b3bba3', tex: 'plain', roughness: 1, metalness: 0, img: 'mossyStoneWall', imgScale: 2 },
+      boost: grass('#4fb04f', '#46a346'),
+      jump: grass('#4fb04f', '#46a346'),
+      portal: grass('#4fb04f', '#46a346'),
+      force: { color: '#7cc9b4', color2: '#71bfaa', tex: 'grass', roughness: 0.9, metalness: 0 },
+    },
+    cliff: { color: '#c9cbc0', tex: 'plain', roughness: 1, metalness: 0, img: 'mossyRock', imgScale: 3.2 },
+    wallSide: { color: '#c3c8b6', tex: 'plain', roughness: 1, metalness: 0, img: 'mossyStoneWall', imgScale: 2 },
+    skirt: { color: '#bfc2b6', tex: 'plain', roughness: 1, metalness: 0, img: 'mossyRock', imgScale: 3.2 },
+    bottom: { color: '#3a3026', tex: 'plain', roughness: 1, metalness: 0 },
+    rail: { color: '#a07a58', tex: 'plain', roughness: 0.95, metalness: 0, img: 'barkBrown', imgScale: 1.4 },
+    railPost: { color: '#6a4a30', tex: 'plain', roughness: 0.9, metalness: 0 },
+    waterSurface: { color: '#4b9c86', opacity: 0.8, emissive: '#0a3a2e', emissiveIntensity: 0.22 },
+    flag: '#ffcf2e',
+    cupRing: '#ffffff',
+    bumper: ['#d6382a', '#fff1dc'],
+    spinner: '#8a5a33',
+    slider: '#7a5434',
+    boost: '#ffd84a',
+    jump: '#ff7a3c',
+    portal: ['#b45cff', '#4fd1ff'],
+    force: '#e8fff9',
+    bloom: 0.3,
+  },
+  desierto: {
+    id: 'desierto',
+    style: 'natural',
+    bumperStyle: 'cactus',
+    groundDepth: 6,
+    sky: ['#2c7cd0', '#9fcdee', '#f8dcab'],
+    fog: { color: '#ecd4aa', near: 70, far: 250 },
+    hemi: { sky: '#fff1d8', ground: '#b98a52', intensity: 0.95 },
+    sun: { color: '#fff0d4', intensity: 2.9 },
+    ambient: 0.22,
+    surfaces: {
+      grass: grass('#69b450', '#60a849'),
+      tee: { color: '#9ed880', color2: '#93cd75', tex: 'tee', roughness: 0.9, metalness: 0 },
+      cup: grass('#69b450', '#60a849'),
+      sand: { color: '#f0c87f', color2: '#e8bd72', tex: 'sand', roughness: 1, metalness: 0 },
+      ice: { color: '#f7f2e8', color2: '#efe8da', tex: 'ice', roughness: 0.18, metalness: 0.05 },
+      water: { color: '#0f5f68', color2: '#0d5760', tex: 'plain', roughness: 0.6, metalness: 0 },
+      wall: { color: '#f1d9b6', tex: 'plain', roughness: 1, metalness: 0, img: 'sandstoneBlocks', imgScale: 2 },
+      boost: grass('#69b450', '#60a849'),
+      jump: grass('#69b450', '#60a849'),
+      portal: grass('#69b450', '#60a849'),
+      force: { color: '#e0c58e', color2: '#d8bb82', tex: 'sand', roughness: 0.9, metalness: 0 },
+    },
+    cliff: { color: '#f2c9a5', tex: 'plain', roughness: 1, metalness: 0, img: 'redSandstone', imgScale: 3 },
+    wallSide: { color: '#f6dcb8', tex: 'plain', roughness: 1, metalness: 0, img: 'sandstoneBlocks', imgScale: 2 },
+    skirt: { color: '#eec3a0', tex: 'plain', roughness: 1, metalness: 0, img: 'redSandstone', imgScale: 3 },
+    bottom: { color: '#7a4a2a', tex: 'plain', roughness: 1, metalness: 0 },
+    rail: { color: '#c39a6b', tex: 'plain', roughness: 0.85, metalness: 0 },
+    railPost: { color: '#8f6a43', tex: 'plain', roughness: 0.85, metalness: 0 },
+    waterSurface: { color: '#3ad2c6', opacity: 0.78, emissive: '#0c5c63', emissiveIntensity: 0.25 },
+    flag: '#e8402f',
+    cupRing: '#ffffff',
+    bumper: ['#5f9a4b', '#ffcf3a'],
+    spinner: '#a8743f',
+    slider: '#9a6a3a',
+    boost: '#ffcf33',
+    jump: '#ff5a3c',
+    portal: ['#ff7a3d', '#3dd6ff'],
+    force: '#fff4e0',
+    bloom: 0.22,
   },
 };

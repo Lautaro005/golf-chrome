@@ -1,8 +1,8 @@
 // Tipos del formato de niveles. Ver CLAUDE.md → "Cómo diseñar un hoyo" para la leyenda completa.
 
 export type Dir = 'N' | 'E' | 'S' | 'W';
-export type CourseId = 'valle' | 'orbita';
-export type ThemeId = 'valle' | 'orbita';
+export type CourseId = 'valle' | 'orbita' | 'bosque' | 'desierto';
+export type ThemeId = 'valle' | 'orbita' | 'bosque' | 'desierto';
 
 /**
  * Entidades extra que no entran en un carácter del mapa. Se ubican con "marcadores":

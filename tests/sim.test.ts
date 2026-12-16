@@ -45,7 +45,7 @@ describe('Simulation', () => {
   });
 
   it('sube una rampa sin desviarse de costado', () => {
-    const r = shot({ tiles: ['S..........H'], heights: ['000----22222'] }, 1, 0, 0.7);
+    const r = shot({ tiles: ['S' + '.'.repeat(20) + 'H'], heights: ['000----' + '2'.repeat(15)] }, 1, 0, 0.7);
     expect(r.end.y).toBeCloseTo(1.2, 2);
     expect(r.maxLateral).toBeLessThan(0.01);
   });

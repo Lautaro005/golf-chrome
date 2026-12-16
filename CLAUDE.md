@@ -4,21 +4,26 @@ Minigolf 3D multijugador P2P en el navegador (juego original, del género de Gol
 
 ## Comandos
 - `npm run dev` → http://localhost:5199 (`?net=local` = salas entre pestañas del mismo navegador, sin internet)
-- `npm test` (vitest: física, partida, 50 hoyos) · `npm run typecheck` · `npm run build` (estático en `dist/`, `base: './'`)
-- `npx tsx scripts/check-levels.ts [valle|orbita] [n]` → valida formato y camino tee→hoyo
-- `npm run solve -- [valle|orbita] [desde] [hasta] [-v]` → bot que juega cada hoyo con la física real; dice si se completa y si el par está bien (`-v` muestra los tiros)
+- `npm test` (vitest: física, partida, 100 hoyos) · `npm run typecheck` · `npm run build` (estático en `dist/`, `base: './'`)
+- `npx tsx scripts/check-levels.ts [valle|orbita|bosque|desierto] [n]` → valida formato y camino tee→hoyo
+- `npx tsx scripts/measure-power.ts` → cuánto rueda la pelota con cada potencia; si cambia `PHYS.maxShotSpeed` o la fricción, actualizar la tabla de `src/game/power.ts` (la usan el solver y los bots del menú)
+- `npm run solve -- [valle|orbita|bosque|desierto] [desde] [hasta] [-v]` → bot que juega cada hoyo con la física real; dice si se completa y si el par está bien (`-v` muestra los tiros)
 - `?debug` en la URL → `window.golf = { store, session() }` en la consola. En el host: `golf.session().host.debug.sim.placeBall(id, x, y, z)` mueve una pelota, `golf.session().host.startMatch()` arranca, `golf.session().host.endHole(true)` cierra el hoyo por tiempo, `golf.session().client.swing(dx, dz, potencia)` tira. Ojo: dejar la pelota a mano en el cuenco del hoyo la hace rodar sola.
 
 ## Arquitectura
 - `src/game/` TS puro (testeable sin navegador)
-  - `constants.ts` física (PHYS), reglas (RULES: 12 golpes máx, 90 s por hoyo, 9–25 hoyos, fases), cámara
-  - `levels/` formato ASCII → `layout.ts` (parseo, alturas, mods), `geometry.ts` (colisionadores/mallas), `pathfind.ts` (BFS), `courses/{valle,orbita}.ts` (25 hoyos c/u)
-  - `sim/Simulation.ts` física: piso analítico (interpolación bilineal) + Rapier sólo para paredes, barandas, hongos, postes, molinos y bloques cinemáticos y choque entre pelotas. Fricción de rodado propia. Fuera de límites = +1 y vuelve a la última posición segura.
+  - `constants.ts` física (PHYS: `maxShotSpeed` 21 ≈ 29 u rodando a fondo), reglas (RULES: 12 golpes máx, 90 s por hoyo, 9–25 hoyos, `oobPenalty` 0 = caer al agua/vacío no suma, `resetPenalty` 1 = R suma +1), cámara
+  - `levels/` formato ASCII → `layout.ts` (parseo, alturas, mods), `geometry.ts` (colisionadores/mallas), `pathfind.ts` (BFS), `courses/{valle,orbita,bosque,desierto}.ts` (25 hoyos c/u; bosque y desierto son más largos y tienen atajos de trickshot)
+  - `sim/Simulation.ts` física: piso analítico (interpolación bilineal) + Rapier sólo para paredes, barandas, hongos, postes, molinos y bloques cinemáticos y choque entre pelotas. Fricción de rodado propia. Fuera de límites (agua/vacío) = vuelve a la última posición segura sin castigo (`placeBall(..., setSafe=false)` sirve para probarlo).
   - `match/` `HostController` (autoridad: corre la simulación, fases lobby→intro→play→results→final, puntajes, espectadores) y `ClientController` (interpola snapshots a 20 Hz con ~110 ms de retraso). `scoring.ts`: timeout = min(12, max(golpes+2, par+2)); el que entra tarde suma par+3 por hoyo perdido.
 - `src/net/` `transport.ts` (MemoryHub para tests, BroadcastChannel para `?net=local`), `trystero.ts` (WebRTC P2P online), `session.ts` (une host/cliente; el host también juega vía loopback), `ticker.ts` (reloj en un Web Worker)
   - Pestañas en segundo plano: el navegador frena sus `setInterval` (1 por segundo o menos). Por eso el bucle del host y el latido de `?net=local` usan `startTicker` (Web Worker), si no la partida se congela cuando el anfitrión cambia de pestaña o los demás lo dan por desconectado.
   - Si el host pierde de vista a un cliente (corte breve), el cliente vuelve a mandar `hello` solo y el host le devuelve sus puntajes (`departed` en `HostController`). Si no vuelve a entrar en 20 s, su sesión termina con "Se perdió la conexión".
-- `src/render/` React Three Fiber: `GameScene`, `World`, `CourseView`, `Environment` (escenarios Valle/Órbita), `Balls`, `CameraRig`, `AimGuide`, `controls.ts` (input), `Effects` (partículas+sonidos), `MenuBackdrop` (demo con 4 bots)
+- `src/render/` React Three Fiber: `GameScene`, `World` (elige escenario por tema, todo bajo `Suspense`), `CourseView`, `Cup` (hoyo recortado en el piso por shader + bandera de tela con el número), `Environment` (cielo, luces, Valle/Órbita), `Balls`, `CameraRig`, `AimGuide`, `controls.ts` (input), `Effects` (partículas+sonidos), `MenuBackdrop` (demo con 4 bots)
+  - `theme.ts`: paleta por mapa. `style` (`natural`/`neon`), `bumperStyle` (`cylinder`/`mushroom`/`cactus`), `groundDepth` (si está, los faldones bajan hasta el suelo y la cancha es una meseta) y `img`/`imgScale` en cada superficie = textura real con UV de mundo.
+  - `assets.ts`: imports `?url` de `src/assets/` (modelos .glb y texturas .webp CC0 de Poly Haven, créditos en `src/assets/CREDITS.md`), `useTex`/`useTexSet`/`useModel` (con Suspense) y `preloadThemeAssets`.
+  - `scenery/`: `flora.ts` (pinos, árboles de hojas, arbustos, saguaros y biznagas generados por código + balanceo por viento), `parts.tsx` (`TreeGrove`, `Saguaros`, `ModelScatter` con InstancedMesh), `common.tsx` (suelo, partículas, haces de luz), `Bosque.tsx`, `Desierto.tsx`, `util.ts` (`FreeSpace` = lugares libres alrededor de la cancha, `cameraFade` = los objetos pegados a la cámara se desvanecen para no tapar la pelota).
+  - Para sumar assets: bajarlos (CC0), simplificarlos con glTF Transform (`simplify` + texturas WebP 512) a `src/assets/`, registrarlos en `assets.ts` y en CREDITS.md.
   - `Balls.tsx`: los nombres sobre las pelotas son `div.ball-label` propios, proyectados a mano en cada frame (no se usa drei `Html`: daba errores de desmontaje en React 19).
   - `CameraRig.tsx`: si una baranda o pared tapa la pelota, la cámara sube lo justo para verla (`clearHeight`).
   - `AimGuide.tsx`: flecha + puntos que siguen el relieve; se dibujan sin prueba de profundidad para que nunca queden tapados.
@@ -35,17 +40,19 @@ Minigolf 3D multijugador P2P en el navegador (juego original, del género de Gol
 
 ## Agregar cosas
 - Pelota: entrada en `src/game/balls.ts` (la textura sale de `render/ballTextures.ts`).
-- Mapa nuevo: `courses/nuevo.ts` + registrarlo en `courses/index.ts` + `CourseId` en `levels/types.ts` + tema en `render/theme.ts` y escenario en `Environment.tsx`.
+- Mapa nuevo: `courses/nuevo.ts` + registrarlo en `courses/index.ts` + `CourseId` en `levels/types.ts` + tema en `render/theme.ts` + escenario en `render/scenery/` (y el `switch` de `World.tsx`) + arte de la tarjeta en `styles.css` (`.course-card.<id> .course-art`) + assets en `THEME_ASSETS` (`assets.ts`).
+- Trickshots (medido con la física actual): una rampa `|`/`-` de 4 celdas que sube 2 niveles salta un hueco `_` de 4 con ~80% de potencia; un trampolín `J` salta 5–7 celdas con 60%. El atajo es opcional: siempre tiene que existir un camino que se pueda rodar (check-levels lo exige).
 - Regla/tiempo: `RULES` en `constants.ts`. Sensación de la física: `PHYS` (luego correr `npm run solve` porque cambia el par).
 
 ## Publicación y versiones
 - GitHub Pages: `.github/workflows/pages.yml` publica `dist/` en cada push a `main` (en PRs solo chequea). En Settings → Pages la fuente tiene que ser "GitHub Actions".
-- Versiones: anotar en `CHANGELOG.md` → `npm version patch|minor|major` → `git push --follow-tags`. `.github/workflows/release.yml` verifica que el tag coincida con `package.json`, corre tests y crea la release con el zip del build y las notas de esa versión del CHANGELOG.
+- Versiones: anotar en `CHANGELOG.md` (sección `## [X.Y.Z] - fecha`) + `npm version patch|minor|major --no-git-tag-version` → commit → PR/merge a `main`. `.github/workflows/auto-tag.yml` crea el tag `vX.Y.Z` si falta y llama a `release.yml` (un tag creado con `GITHUB_TOKEN` no dispara otros workflows, por eso es una llamada directa). `release.yml` verifica que el tag coincida con `package.json`, corre tests y crea la release con el zip del build y las notas del CHANGELOG; si la release ya existe no hace nada. Sirve igual para cambios desde Claude Code en la nube.
+- La ventana Changelog del menú lee `CHANGELOG.md` (`src/ui/changelog.ts`, import `?raw`): mantener el formato Keep a Changelog.
 - La versión del menú sale de `package.json` (`__APP_VERSION__`, definida en `vite.config.ts`).
 - Si cambian los mensajes de red, subir `NET.protocol` (constants.ts): los clientes con otra versión reciben "La sala usa otra versión del juego".
 
 ## Límites conocidos
 - Si el host se va, la partida termina (no hay migración de host).
 - Online usa los relays públicos de Trystero para encontrarse; detrás de NAT muy estrictos puede no conectar (no hay servidor TURN).
-- Bundle ~2 MB gzip (Rapier trae su WASM embebido).
+- Bundle ~2 MB gzip (Rapier trae su WASM embebido) + ~3 MB de modelos/texturas que se cargan por tema.
 - `?net=local` sólo conecta pestañas del mismo navegador (BroadcastChannel); para probar entre compus hace falta el modo online.

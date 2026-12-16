@@ -9,14 +9,17 @@ import { DEFAULT_SETTINGS, type RoomSettings } from '../game/match/protocol';
 import { useApp } from '../state/store';
 import { cancelConnecting, createRoom, joinRoom, netModeFromUrl } from './actions';
 import { BallIcon, BallPicker, Segmented } from './common';
+import { ChangelogModal } from './Modals';
 
 function Logo() {
   return (
     <div className="logo">
-      <span className="logo-ball" />
-      <h1>
-        Golf <em>Chrome</em>
-      </h1>
+      <div className="logo-row">
+        <span className="logo-ball" />
+        <h1>
+          Golf <em>Chrome</em>
+        </h1>
+      </div>
       <p>Minigolf multijugador en el navegador</p>
     </div>
   );
@@ -54,6 +57,7 @@ export function MainMenu() {
   const setProfile = useApp((s) => s.setProfile);
   const error = useApp((s) => s.error);
   const set = useApp((s) => s.set);
+  const [changelog, setChangelog] = useState(false);
   const go = (screen: 'create' | 'join') => {
     unlockAudio();
     play('ui', 0.6);
@@ -65,44 +69,50 @@ export function MainMenu() {
   };
   return (
     <div className="screen menu">
-      <Logo />
-      <div className="panel menu-card">
-        <NameField />
-        <div className="field">
-          <span>Tu pelota</span>
-          <BallPicker value={profile.ball} onChange={(ball) => setProfile({ ball })} />
+      <aside className="menu-side">
+        <Logo />
+        <div className="menu-body">
+          <NameField />
+          <div className="field">
+            <span>Tu pelota</span>
+            <BallPicker value={profile.ball} onChange={(ball) => setProfile({ ball })} />
+          </div>
+          {error && <div className="error">{error}</div>}
+          <div className="menu-actions">
+            <button className="btn primary big" onClick={() => go('create')}>
+              Crear sala
+            </button>
+            <button className="btn big" onClick={() => go('join')}>
+              Unirse a una sala
+            </button>
+          </div>
+          <div className="menu-secondary">
+            <button
+              className="btn ghost"
+              onClick={() => {
+                unlockAudio();
+                if (!profile.name.trim()) setProfile({ name: 'Jugador' });
+                createRoom({ ...DEFAULT_SETTINGS }, '', 'offline');
+              }}
+            >
+              Práctica solo
+            </button>
+            <button className="btn ghost" onClick={() => set({ helpOpen: true })}>
+              Cómo jugar
+            </button>
+            <button className="btn ghost" onClick={() => set({ settingsOpen: true })}>
+              Ajustes
+            </button>
+          </div>
         </div>
-        {error && <div className="error">{error}</div>}
-        <div className="menu-actions">
-          <button className="btn primary big" onClick={() => go('create')}>
-            Crear sala
-          </button>
-          <button className="btn big" onClick={() => go('join')}>
-            Unirse a una sala
-          </button>
-        </div>
-        <div className="menu-secondary">
-          <button
-            className="btn ghost"
-            onClick={() => {
-              unlockAudio();
-              if (!profile.name.trim()) setProfile({ name: 'Jugador' });
-              createRoom({ ...DEFAULT_SETTINGS }, '', 'offline');
-            }}
-          >
-            Práctica solo
-          </button>
-          <button className="btn ghost" onClick={() => set({ helpOpen: true })}>
-            Cómo jugar
-          </button>
-          <button className="btn ghost" onClick={() => set({ settingsOpen: true })}>
-            Ajustes
-          </button>
-        </div>
-      </div>
-      <footer className="menu-foot">
-        P2P sin servidores · {netModeFromUrl() === 'local' ? 'modo LOCAL (pestañas del mismo navegador)' : 'online'} · v{__APP_VERSION__}
-      </footer>
+        <footer className="menu-foot">
+          P2P sin servidores · {netModeFromUrl() === 'local' ? 'modo LOCAL (pestañas del mismo navegador)' : 'online'} · v{__APP_VERSION__}
+        </footer>
+      </aside>
+      <button className="changelog-link" onClick={() => setChangelog(true)}>
+        Changelog <span>v{__APP_VERSION__}</span>
+      </button>
+      {changelog && <ChangelogModal onClose={() => setChangelog(false)} />}
       <ConnectingOverlay />
     </div>
   );
