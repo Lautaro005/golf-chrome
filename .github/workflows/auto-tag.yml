@@ -1,0 +1,72 @@
+# Tag y release automáticos: en cada push a main (un merge de PR, un commit desde Claude Code
+# en la nube, etc.) lee la versión de package.json y, si el tag vX.Y.Z todavía no existe, lo crea
+# y publica la release. Así alcanza con subir la versión en package.json + CHANGELOG.md.
+#
+# Ojo: un tag creado con GITHUB_TOKEN no dispara otros workflows, por eso la release se publica
+# llamando a release.yml como workflow reutilizable (no esperando el evento del tag).
+name: Tag automático
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Crear el tag de la versión
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      created: ${{ steps.create.outputs.created }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Leer la versión de package.json
+        id: version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::La versión '$VERSION' de package.json no es SemVer."
+            exit 1
+          fi
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Crear y subir el tag si falta
+        id: create
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "El tag $TAG ya existe: no hay nada que hacer."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md no tiene la sección [$VERSION]; la release va a usar notas automáticas."
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Golf Chrome $TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "Tag $TAG creado en $GITHUB_SHA."
+
+  release:
+    name: Publicar la release
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write

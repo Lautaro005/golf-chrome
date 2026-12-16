@@ -9,6 +9,7 @@ import { PHYS, PLAYER_COLORS } from '../game/constants';
 import type { BallView } from '../game/match/ClientController';
 import type { PlayerPublic } from '../game/match/protocol';
 import { ballTextures } from './ballTextures';
+import { CUP_DEPTH } from './Cup';
 
 export function useBallMaterial(styleId: string) {
   return useMemo(() => {
@@ -128,10 +129,16 @@ function BallMesh({ player, client, isMe, holeCup }: { player: PlayerPublic; cli
       }
       const k = (performance.now() - s.holedAt) / 1000;
       const k1 = Math.min(1, k / 0.18);
-      x = s.from.x + (holeCup.x - s.from.x) * k1;
-      z = s.from.z + (holeCup.z - s.from.z) * k1;
-      y = holeCup.y + r - Math.max(0, k - 0.12) * 3;
-      if (k > 0.6) g.visible = false;
+      // queda apoyada en el fondo de la copa, al costado del palo (del lado por donde entró)
+      const dx = s.from.x - holeCup.x;
+      const dz = s.from.z - holeCup.z;
+      const dl = Math.hypot(dx, dz) || 1;
+      const off = PHYS.cupRadius - r - 0.02;
+      const tx = holeCup.x + (dx / dl) * off;
+      const tz = holeCup.z + (dz / dl) * off;
+      x = s.from.x + (tx - s.from.x) * k1;
+      z = s.from.z + (tz - s.from.z) * k1;
+      y = Math.max(holeCup.y - CUP_DEPTH + r, holeCup.y + r - Math.max(0, k - 0.1) * 3.2);
     } else {
       s.holedAt = 0;
     }

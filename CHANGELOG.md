@@ -6,6 +6,32 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 
 ## [Sin publicar]
 
+## [0.1.1] - 2026-12-16
+
+### Agregado
+- Dos mapas nuevos de 25 hoyos, más largos y con atajos para hacer trickshots:
+  - **Bosque Antiguo**: mesetas de roca con musgo en medio de un bosque de pinos, con arroyos, hongos que rebotan, troncos huecos (portales), puentes sin baranda, trampolines y rampas que saltan quebradas.
+  - **Cañón del Sol**: mesetas de arenisca sobre un mar de dunas, con salares que resbalan, viento de arena, oasis, cuevas, biznagas y saltos sobre cañones.
+- Escenarios con assets reales (CC0 de [Poly Haven](https://polyhaven.com), ver `src/assets/CREDITS.md`):
+  - En el bosque hay pinos y árboles de hojas que se mueven con el viento, helechos, rocas, tocones, troncos caídos, haces de sol y luciérnagas.
+  - En el desierto hay saguaros, árboles carcaj, rocas, mesetas en el horizonte, plantas rodadoras y polvo.
+  - Los árboles y rocas que quedan pegados a la cámara se desvanecen para no tapar la pelota.
+- Ventana **Changelog** en el menú (abajo a la derecha) con todas las versiones y sus cambios.
+- Workflow `auto-tag.yml`: cuando llega a `main` una versión nueva de `package.json`, crea el tag y publica la release solo. Sirve también para cambios hechos desde Claude Code en la nube.
+
+### Cambiado
+- Caer al agua o al vacío ya no suma un golpe de castigo. La pelota vuelve al último lugar seguro y solo cuenta el tiro. Reiniciar con R sigue sumando +1.
+- El golpe es más fuerte en toda la escala: a máxima potencia la pelota rueda unas 29 unidades (antes unas 22). Se ajustó el par de 5 hoyos que quedaron más fáciles.
+- Hoyo y bandera nuevos:
+  - El hoyo es un agujero de verdad, con borde de tierra, vaso blanco y fondo.
+  - El palo es blanco con franjas.
+  - La bandera es de tela, flamea y muestra el número del hoyo.
+  - La pelota embocada queda en el fondo del hoyo.
+- Valle Esmeralda usa los árboles nuevos y roca real en las islas y los acantilados.
+- El menú principal ahora es una barra lateral a la izquierda con fondo degradado, y el escenario animado del fondo incluye los mapas nuevos.
+- `release.yml` también se puede llamar desde otro workflow o a mano, y no hace nada si la release ya existe.
+- Versión de protocolo 2: las salas de la 0.1.0 y la 0.1.1 no se mezclan.
+
 ## [0.1.0] - 2026-12-15
 
 Primera versión jugable.
@@ -20,5 +46,6 @@ Primera versión jugable.
 - 10 estilos de pelota y nombre de cada jugador sobre su pelota.
 - Menú con escenario animado, sonidos sintetizados y ajustes de calidad, sonido y control.
 
-[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.0...HEAD
+[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Lautaro005/golf-chrome/releases/tag/v0.1.0

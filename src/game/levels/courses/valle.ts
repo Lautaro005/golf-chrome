@@ -532,7 +532,7 @@ export const valle: CourseDef = {
     // 23 ────────────────────────────────────────────────────────────
     {
       name: 'Islas Flotantes',
-      par: 4,
+      par: 3,
       tip: 'Sin barandas: si te pasás, caés al vacío. El trampolín salta al islote del hoyo.',
       tiles: [
         '________________________',

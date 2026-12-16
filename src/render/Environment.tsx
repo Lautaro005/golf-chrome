@@ -4,6 +4,9 @@ import { Environment as DreiEnv, Lightformer } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useTex } from './assets';
+import { Bushes } from './scenery/Bosque';
+import { TreeGrove, WindClock, type Placement } from './scenery/parts';
 import type { ThemePalette } from './theme';
 
 function rng(seed: number) {
@@ -84,46 +87,17 @@ export function ReflectionEnv({ theme }: { theme: ThemePalette }) {
 }
 
 // ------------------------------------------------------------------ Valle
-function Tree({ position, scale, seed }: { position: [number, number, number]; scale: number; seed: number }) {
-  const r = rng(seed);
-  const hue = 0.28 + r() * 0.08;
-  const leaf = new THREE.Color().setHSL(hue, 0.55, 0.32 + r() * 0.1);
-  return (
-    <group position={position} scale={scale}>
-      <mesh position-y={0.6} castShadow>
-        <cylinderGeometry args={[0.12, 0.18, 1.2, 6]} />
-        <meshStandardMaterial color="#7a4b2a" roughness={1} />
-      </mesh>
-      <mesh position-y={1.6} castShadow>
-        <coneGeometry args={[0.9, 1.6, 7]} />
-        <meshStandardMaterial color={leaf} roughness={1} flatShading />
-      </mesh>
-      <mesh position-y={2.35} castShadow>
-        <coneGeometry args={[0.65, 1.2, 7]} />
-        <meshStandardMaterial color={leaf.clone().offsetHSL(0, 0, 0.05)} roughness={1} flatShading />
-      </mesh>
-    </group>
-  );
-}
-
-function FloatingIsland({ position, size, seed }: { position: [number, number, number]; size: number; seed: number }) {
-  const r = rng(seed);
-  const trees = Math.floor(1 + r() * 3);
+/** Islas flotantes: pasto arriba, roca real abajo; los árboles se dibujan aparte, instanciados. */
+function FloatingIsland({ position, size, rock }: { position: [number, number, number]; size: number; rock: THREE.Material }) {
   return (
     <group position={position}>
-      <mesh position-y={-0.25}>
-        <cylinderGeometry args={[size, size * 0.9, 0.5, 9]} />
-        <meshStandardMaterial color="#5fbf55" roughness={1} flatShading />
+      <mesh position-y={-0.25} receiveShadow>
+        <cylinderGeometry args={[size, size * 0.9, 0.5, 12]} />
+        <meshStandardMaterial color="#5fbf55" roughness={1} />
       </mesh>
-      <mesh position-y={-0.5 - size * 0.7}>
-        <coneGeometry args={[size * 0.9, size * 1.4, 9]} />
-        <meshStandardMaterial color="#7d5435" roughness={1} flatShading />
+      <mesh position-y={-0.5 - size * 0.7} material={rock}>
+        <coneGeometry args={[size * 0.9, size * 1.4, 12, 3]} />
       </mesh>
-      {Array.from({ length: trees }, (_, i) => {
-        const a = r() * Math.PI * 2;
-        const d = r() * size * 0.55;
-        return <Tree key={i} position={[Math.cos(a) * d, 0, Math.sin(a) * d]} scale={0.6 + r() * 0.6} seed={seed * 13 + i} />;
-      })}
     </group>
   );
 }
@@ -174,30 +148,58 @@ function cloudSeaTexture(): THREE.CanvasTexture {
   return cloudTex;
 }
 
-export function ValleScenery({ center, size, seed = 1 }: { center: [number, number, number]; size: number; seed?: number }) {
+export function ValleScenery({ center, size, seed = 1, high = true }: { center: [number, number, number]; size: number; seed?: number; high?: boolean }) {
+  const rockTex = useTex('rockFace', 1);
+  const rock = useMemo(() => {
+    const t = rockTex.map.clone();
+    t.repeat.set(3, 2);
+    t.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map: t, color: '#c9a88a', roughness: 1 });
+  }, [rockTex]);
   const items = useMemo(() => {
     const r = rng(seed * 31 + 7);
-    const islands: { p: [number, number, number]; s: number; seed: number }[] = [];
+    const islands: { p: [number, number, number]; s: number }[] = [];
     const clouds: { p: [number, number, number]; s: number }[] = [];
+    const leafy: Placement[] = [];
+    const pines: Placement[] = [];
+    const bushes: Placement[] = [];
     const R = size * 0.75 + 10;
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + r() * 0.5;
       const d = R + r() * 18;
-      islands.push({ p: [center[0] + Math.cos(a) * d, center[1] - 3 + r() * 8, center[2] + Math.sin(a) * d], s: 2 + r() * 3, seed: Math.floor(r() * 1000) });
+      const isl = { p: [center[0] + Math.cos(a) * d, center[1] - 3 + r() * 8, center[2] + Math.sin(a) * d] as [number, number, number], s: 2 + r() * 3 };
+      islands.push(isl);
+      const trees = Math.floor(1 + r() * 3);
+      for (let k = 0; k < trees; k++) {
+        const ta = r() * Math.PI * 2;
+        const td = r() * isl.s * 0.55;
+        const pl: Placement = { x: isl.p[0] + Math.cos(ta) * td, y: isl.p[1], z: isl.p[2] + Math.sin(ta) * td, s: 0.35 + r() * 0.3, rot: r() * 6.28, tint: 0.85 + r() * 0.25 };
+        if (r() < 0.6) leafy.push(pl);
+        else pines.push({ ...pl, s: pl.s * 0.75 });
+      }
+      for (let k = 0; k < 3; k++) {
+        const ta = r() * Math.PI * 2;
+        const td = isl.s * (0.3 + r() * 0.55);
+        bushes.push({ x: isl.p[0] + Math.cos(ta) * td, y: isl.p[1], z: isl.p[2] + Math.sin(ta) * td, s: 0.5 + r() * 0.4, rot: r() * 6.28, tint: 0.9 + r() * 0.2 });
+      }
     }
     for (let i = 0; i < 16; i++) {
       const a = r() * Math.PI * 2;
       const d = R * 0.6 + r() * 70;
       clouds.push({ p: [center[0] + Math.cos(a) * d, center[1] - 10 + r() * 22, center[2] + Math.sin(a) * d], s: 1.5 + r() * 3 });
     }
-    return { islands, clouds };
+    return { islands, clouds, leafy, pines, bushes };
   }, [center, size, seed]);
   const cloudSea = useRef<THREE.Mesh>(null);
   return (
     <group>
+      <WindClock />
       {items.islands.map((it, i) => (
-        <FloatingIsland key={i} position={it.p} size={it.s} seed={it.seed} />
+        <FloatingIsland key={i} position={it.p} size={it.s} rock={rock} />
       ))}
+      <TreeGrove kind="leafy" items={items.leafy} bark="barkBrown" leafColor="#a6dc62" shadows={high} />
+      <TreeGrove kind="pine" items={items.pines} bark="pineBark" leafColor="#e4f7cf" shadows={high} />
+      <Bushes items={items.bushes} color="#93d25e" />
       {items.clouds.map((c, i) => (
         <Cloud key={i} position={c.p} scale={c.s} />
       ))}

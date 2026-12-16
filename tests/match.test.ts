@@ -156,8 +156,24 @@ describe('Partida (host + clientes)', () => {
     clients[0].client.reset(); // todavía rodando: vuelve al tee
     await advance(200);
     const room = clients[0].client.room!;
-    expect(room.cur[id].strokes).toBe(1 + RULES.oobPenalty);
+    expect(room.cur[id].strokes).toBe(1 + RULES.resetPenalty);
     const now = sim.snapshot(id)!;
+    expect(Math.hypot(now.x - tee.x, now.z - tee.z)).toBeLessThan(0.05);
+  });
+
+  it('caer al vacío no suma golpes y la pelota vuelve a su lugar', async () => {
+    const { host, clients, advance } = await setup(1);
+    host.host!.startMatch();
+    await advance(RULES.introMs + 300);
+    const sim = host.host!.debug.sim!;
+    const id = clients[0].transport.selfId;
+    const tee = sim.snapshot(id)!;
+    sim.placeBall(id, -20, tee.y, tee.z, false); // fuera del mapa: cae
+    await advance(PHYS.oobDelay * 1000 + 600);
+    const room = clients[0].client.room!;
+    expect(room.cur[id].strokes).toBe(0);
+    const now = sim.snapshot(id)!;
+    expect(now.status).toBe('rest');
     expect(Math.hypot(now.x - tee.x, now.z - tee.z)).toBeLessThan(0.05);
   });
 

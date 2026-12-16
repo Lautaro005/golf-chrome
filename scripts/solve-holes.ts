@@ -11,6 +11,7 @@ import { getCell, parseHole, type HoleLayout } from '../src/game/levels/layout';
 import { distanceToCup, neighbors } from '../src/game/levels/pathfind';
 import { loadRapier } from '../src/game/sim/rapier';
 import { Simulation } from '../src/game/sim/Simulation';
+import { powerFor } from '../src/game/power';
 
 const VERBOSE = process.argv.includes('-v');
 const [courseArg, fromArg, toArg] = process.argv.slice(2).filter((a) => a !== '-v');
@@ -19,19 +20,6 @@ const MAX_DEPTH = 7;
 const ID = 'bot';
 
 interface State { x: number; y: number; z: number; strokes: number; score: number; path: string[] }
-
-/** Distancia (en pasto) que recorre un tiro según la potencia, medida con scripts/sandbox.ts. */
-function powerFor(dist: number): number {
-  const table: [number, number][] = [[0, 0], [1.2, 0.2], [5.75, 0.5], [13.1, 0.75], [22.6, 1]];
-  for (let i = 1; i < table.length; i++) {
-    if (dist <= table[i][0]) {
-      const [d0, p0] = table[i - 1];
-      const [d1, p1] = table[i];
-      return p0 + ((dist - d0) / (d1 - d0)) * (p1 - p0);
-    }
-  }
-  return 1;
-}
 
 function rot(dx: number, dz: number, deg: number): [number, number] {
   const a = (deg * Math.PI) / 180;

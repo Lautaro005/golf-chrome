@@ -22,7 +22,7 @@ export const PHYS = {
   ballRadius: 0.2,
   cupRadius: 0.36,
   /** Velocidad máxima de un tiro al 100% de potencia (u/s). */
-  maxShotSpeed: 17,
+  maxShotSpeed: 21,
   /** Exponente de la curva potencia → velocidad (más control en tiros cortos). */
   powerCurve: 1.5,
   /** Amortiguación lineal "de aire" de Rapier. */
@@ -81,8 +81,10 @@ export const RULES = {
   maxStrokes: 12,
   /** Penalidad al terminarse el tiempo sin embocar (se suma a los golpes). */
   timeoutPenalty: 2,
-  /** Penalidad por caer al agua / vacío o reiniciar con R. */
-  oobPenalty: 1,
+  /** Penalidad por caer al agua / vacío (desde la v0.1.1 no suma: solo se pierde el tiro). */
+  oobPenalty: 0,
+  /** Penalidad por volver al último lugar seguro con R. */
+  resetPenalty: 1,
   introMs: 3200,
   resultsMs: 7000,
   defaultTimeLimit: 90,
@@ -92,7 +94,7 @@ export const RULES = {
 };
 
 export const NET = {
-  protocol: 1,
+  protocol: 2,
   appId: 'golf-chrome.game/v1',
   /** Snapshots por segundo enviados a la red. */
   snapRate: 20,

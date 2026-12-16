@@ -269,7 +269,7 @@ export const orbita: CourseDef = {
     // 13 ────────────────────────────────────────────────────────────
     {
       name: 'Asteroides',
-      par: 3,
+      par: 2,
       tip: 'Un flipper espacial: el camino recto está tapado. Rebotá entre los asteroides.',
       tiles: [
         '   ..........   ',
@@ -291,7 +291,7 @@ export const orbita: CourseDef = {
     // 14 ────────────────────────────────────────────────────────────
     {
       name: 'Doble Salto',
-      par: 4,
+      par: 3,
       tip: 'Dos trampolines, dos abismos, y no están alineados. Las rampas de la derecha son el camino largo.',
       tiles: [
         ' .......... ',
@@ -456,7 +456,7 @@ export const orbita: CourseDef = {
     // 20 ────────────────────────────────────────────────────────────
     {
       name: 'Lluvia de Meteoros',
-      par: 3,
+      par: 2,
       tip: 'Cuatro meteoros cruzan el campo a distinta velocidad. Buscá el hueco.',
       tiles: [
         ' .............. ',
@@ -575,7 +575,7 @@ export const orbita: CourseDef = {
     // 24 ────────────────────────────────────────────────────────────
     {
       name: 'Eclipse',
-      par: 3,
+      par: 2,
       tip: 'El hoyo está dentro del anillo. Las dos entradas tienen molinos.',
       tiles: [
         ' ................. ',

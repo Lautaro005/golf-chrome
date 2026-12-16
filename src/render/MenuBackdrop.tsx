@@ -4,7 +4,7 @@
 
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BALL_STYLES } from '../game/balls';
 import { getCourse } from '../game/levels/courses';
@@ -21,31 +21,23 @@ import { Balls, type BallSource } from './Balls';
 import { Particles, fx } from './Effects';
 import { THEMES } from './theme';
 import { World } from './World';
+import { powerFor } from '../game/power';
 
 /** Hoyos que se lucen de fondo (índices dentro de cada curso; si no existen se usa el 0). */
 const SHOWCASE: { course: CourseId; hole: number }[] = [
+  { course: 'bosque', hole: 6 },
   { course: 'valle', hole: 4 },
+  { course: 'desierto', hole: 2 },
   { course: 'orbita', hole: 6 },
+  { course: 'bosque', hole: 13 },
+  { course: 'desierto', hole: 10 },
   { course: 'valle', hole: 13 },
   { course: 'orbita', hole: 17 },
-  { course: 'valle', hole: 21 },
-  { course: 'orbita', hole: 2 },
+  { course: 'bosque', hole: 0 },
+  { course: 'desierto', hole: 7 },
 ];
 
 const BOTS = ['Ruli', 'Pocha', 'Tano', 'Mecha'];
-
-/** Distancia aproximada que recorre la pelota en pasto según la potencia (medida con scripts/sandbox.ts). */
-function powerFor(dist: number): number {
-  const table: [number, number][] = [[0, 0], [1.2, 0.2], [5.75, 0.5], [13.1, 0.75], [22.6, 1]];
-  for (let i = 1; i < table.length; i++) {
-    if (dist <= table[i][0]) {
-      const [d0, p0] = table[i - 1];
-      const [d1, p1] = table[i];
-      return p0 + ((dist - d0) / (d1 - d0)) * (p1 - p0);
-    }
-  }
-  return 1;
-}
 
 class Demo implements BallSource {
   sim: Simulation;
@@ -171,11 +163,20 @@ function DemoScene({ demo, high }: { demo: Demo; high: boolean }) {
   const L = demo.layout;
   const center = useMemo(() => new THREE.Vector3(L.w / 2, (L.minY + L.maxY) / 2, L.d / 2), [L]);
   const r = Math.max(L.w, L.d) * 0.62 + 6;
+  const onMenu = useApp((s) => s.screen === 'menu');
+  const shift = useRef(0);
   useFrame((state, dt) => {
     demo.update(dt);
     const t = state.clock.elapsedTime * 0.07;
     state.camera.position.set(center.x + Math.cos(t) * r, center.y + r * 0.55, center.z + Math.sin(t) * r);
     state.camera.lookAt(center.x, center.y - 1, center.z);
+    // en el menú principal la barra lateral tapa la izquierda: corremos la imagen a la derecha
+    const { width: w, height: h } = state.size;
+    const want = onMenu && w > 760 ? Math.min(250, w * 0.17) : 0;
+    shift.current += (want - shift.current) * Math.min(1, dt * 3);
+    const cam = state.camera as THREE.PerspectiveCamera;
+    if (shift.current > 0.5) cam.setViewOffset(w, h, -shift.current, 0, w, h);
+    else if (cam.view) cam.clearViewOffset();
   });
   return (
     <>
