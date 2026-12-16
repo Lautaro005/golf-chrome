@@ -1,0 +1,63 @@
+import { RULES } from '../constants';
+import type { PlayerPublic, RoomState } from './protocol';
+
+/** Puntaje si se acabó el tiempo sin embocar: golpes + 2 (mínimo par + 2, máximo 12). */
+export function timeoutScore(strokes: number, par: number): number {
+  return Math.min(RULES.maxStrokes, Math.max(strokes + RULES.timeoutPenalty, par + RULES.timeoutPenalty));
+}
+
+/** Puntaje asignado a hoyos que un jugador no jugó (entró tarde). */
+export function missedScore(par: number): number {
+  return Math.min(RULES.maxStrokes, par + 3);
+}
+
+export function scoreLabel(strokes: number, par: number): string {
+  if (strokes === 1) return '¡Hoyo en uno!';
+  const d = strokes - par;
+  if (d <= -3) return 'Albatros';
+  if (d === -2) return 'Águila';
+  if (d === -1) return 'Birdie';
+  if (d === 0) return 'Par';
+  if (d === 1) return 'Bogey';
+  if (d === 2) return 'Doble bogey';
+  if (d === 3) return 'Triple bogey';
+  return `+${d}`;
+}
+
+export function relToPar(total: number, parTotal: number): string {
+  const d = total - parTotal;
+  if (d === 0) return 'E';
+  return d > 0 ? `+${d}` : `${d}`;
+}
+
+export interface Standing {
+  player: PlayerPublic;
+  total: number;
+  parTotal: number;
+  played: number;
+  rank: number;
+}
+
+/** Tabla ordenada: menor total gana; empates comparten puesto. */
+export function standings(room: RoomState, pars: number[]): Standing[] {
+  const rows = room.players.map((p) => {
+    const sc = room.scores[p.id] ?? [];
+    let total = 0;
+    let parTotal = 0;
+    let played = 0;
+    sc.forEach((v, i) => {
+      if (v !== null && v !== undefined) {
+        total += v;
+        parTotal += pars[i] ?? 0;
+        played++;
+      }
+    });
+    return { player: p, total, parTotal, played, rank: 0 };
+  });
+  rows.sort((a, b) => a.total - a.parTotal - (b.total - b.parTotal) || a.total - b.total || a.player.slot - b.player.slot);
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    r.rank = prev && prev.total - prev.parTotal === r.total - r.parTotal && prev.total === r.total ? prev.rank : i + 1;
+  });
+  return rows;
+}

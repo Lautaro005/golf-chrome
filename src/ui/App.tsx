@@ -1,0 +1,68 @@
+// Raíz de la UI: decide qué pantalla mostrar según el estado global.
+
+import { useEffect } from 'react';
+import { setVolume, unlockAudio } from '../audio/sfx';
+import { GameCanvas } from '../render/GameScene';
+import { MenuBackdrop } from '../render/MenuBackdrop';
+import { useApp } from '../state/store';
+import { clearInviteHash, readInvite } from './actions';
+import { Toasts } from './common';
+import { FinalPanel, Hud } from './Hud';
+import { Lobby } from './Lobby';
+import { CreateRoom, JoinRoom, MainMenu } from './Menu';
+import { HelpModal, SettingsModal } from './Modals';
+
+export function App() {
+  const screen = useApp((s) => s.screen);
+  const session = useApp((s) => s.session);
+  const room = useApp((s) => s.room);
+  const settingsOpen = useApp((s) => s.settingsOpen);
+  const helpOpen = useApp((s) => s.helpOpen);
+
+  useEffect(() => {
+    setVolume(useApp.getState().prefs.volume);
+    // link de invitación (#join=CODIGO&pw=...): al abrir la página o si se pega con la página abierta
+    const checkInvite = () => {
+      const inv = readInvite();
+      if (!inv) return;
+      clearInviteHash();
+      if (useApp.getState().session) return; // ya está en una sala
+      useApp.getState().set({ invite: inv, screen: 'join' });
+    };
+    checkInvite();
+    window.addEventListener('hashchange', checkInvite);
+    const unlock = () => unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    // avisar al resto si se cierra la pestaña
+    const bye = () => useApp.getState().session?.end('left');
+    window.addEventListener('pagehide', bye);
+    return () => {
+      window.removeEventListener('pagehide', bye);
+      window.removeEventListener('hashchange', checkInvite);
+    };
+  }, []);
+
+  const inRoom = screen === 'room' && !!session && !!room;
+  const playing = inRoom && room!.phase !== 'lobby' && room!.phase !== 'final';
+
+  return (
+    <>
+      {!playing && <MenuBackdrop />}
+      {screen === 'menu' && <MainMenu />}
+      {screen === 'create' && <CreateRoom />}
+      {screen === 'join' && <JoinRoom />}
+      {inRoom && room!.phase === 'lobby' && <Lobby />}
+      {inRoom && room!.phase === 'final' && <FinalPanel session={session!} />}
+      {playing && (
+        <>
+          <GameCanvas client={session!.client} />
+          <Hud session={session!} />
+        </>
+      )}
+      <Toasts />
+      {settingsOpen && <SettingsModal />}
+      {helpOpen && <HelpModal />}
+    </>
+  );
+}

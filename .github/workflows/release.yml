@@ -1,0 +1,87 @@
+# Crea una release de GitHub cuando se sube un tag de versión (vX.Y.Z).
+# Flujo: anotar los cambios en CHANGELOG.md → `npm version minor` → `git push --follow-tags`.
+name: Versiones
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publicar la release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Verificar que el tag coincide con package.json
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::El tag $TAG no coincide con la versión de package.json ($VERSION). Usá 'npm version' para crear el tag."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Empaquetar el build
+        run: |
+          cd dist
+          zip -qr "../golf-chrome-$TAG.zip" .
+          cd ..
+          sha256sum "golf-chrome-$TAG.zip" > "golf-chrome-$TAG.zip.sha256"
+
+      - name: Armar las notas desde el CHANGELOG
+        run: |
+          # toma la sección "## [X.Y.Z]" hasta la siguiente "## [" (sin las líneas de links del final)
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]+\]: / { next }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if [ -z "$(tr -d '[:space:]' < notes.md)" ]; then
+            echo "::warning::CHANGELOG.md no tiene una sección para $VERSION; se usan notas automáticas."
+            : > notes.md
+          fi
+          {
+            echo
+            echo "**Jugar:** https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+            echo
+            echo "El zip trae el juego compilado: subilo a cualquier hosting estático (tiene que servirse por http/https)."
+          } >> notes.md
+          cat notes.md
+
+      - name: Crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ARGS=(--title "Golf Chrome $TAG" --notes-file notes.md --verify-tag)
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then ARGS+=(--generate-notes); fi
+          case "$VERSION" in *-*) ARGS+=(--prerelease) ;; esac
+          gh release create "$TAG" "golf-chrome-$TAG.zip" "golf-chrome-$TAG.zip.sha256" "${ARGS[@]}"
