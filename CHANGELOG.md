@@ -9,7 +9,8 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 ## [0.1.2] - 2026-12-16
 
 ### Agregado
-- Mapa nuevo **Cumbres Nevadas** (25 hoyos): senderos largos de montaña que suben en zigzag, con curvas cerradas, ventisqueros, hielo, puentes y bordes sin baranda. Son mucho más largos que los otros mapas: cada hoyo pide unos 7 golpes (par 6 a 8) y tiene 1,5 veces el tiempo normal. El escenario es un valle nevado con pinos, rocas, picos en el horizonte y nieve que cae. La cancha tiene texturas con relieve (pasto, nieve, hielo con grietas, roca granítica) y objetos propios: rocas nevadas que rebotan, troncos cortados, molinos de troncos y bloques de hielo.
+- Mapa nuevo **Cumbres Nevadas** (25 hoyos, todos par 7): senderos largos de montaña con curvas cerradas, ventisqueros en las curvas, hielo, puentes y bordes sin baranda. Son mucho más largos que los otros mapas: cada hoyo pide unos 7 golpes y tiene 1,5 veces el tiempo normal. El escenario es un valle nevado con pinos, rocas, picos en el horizonte y nieve que cae. La cancha tiene texturas con relieve (pasto, nieve, hielo con grietas, roca granítica) y objetos propios: rocas nevadas que rebotan, troncos cortados, molinos de troncos y bloques de hielo.
+  - Cada hoyo tiene su idea: cornisas y puentes colgantes sin barandas, una pista de trineo, un lago congelado, lomas de nieve, ventisca que empuja la pelota, un trampolín de esquí sobre una grieta, un telesilla (portal), terrazas de ida, un arroyo con puentecitos, un refugio de piedra, pendientes de hielo, un campo de rocas y la cumbre al final.
 - **Tutorial guiado**, desde "Cómo jugar" → "Jugar tutorial": un hoyo de 15 pasos que recorre todo: tiro, cámara, rampas, arena, bandas, hielo, flechas, hongos, agua, trampolín, portales, molinetes y vista aérea. Una luz verde marca a dónde ir y un cartel explica cada cosa con los controles del dispositivo que estés usando. No tiene reloj ni tope de golpes.
 - **Joystick** (Xbox, PlayStation, Switch Pro y genéricos con mapeo estándar):
   - En el hoyo: stick izquierdo apunta, stick derecho mueve la cámara, A mantenido carga el medidor, RT tira con la fuerza del gatillo, Y = vista aérea, X mantenido = volver al lugar seguro, Select = puntajes, Start = menú.
@@ -29,6 +30,10 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 - El tope de golpes por hoyo es 12, o par + 5 en los hoyos de par alto.
 - Un molino o bloque que está en medio del hielo o de la arena ya no deja un cuadrado de pasto debajo: esa celda toma la superficie de alrededor.
 - Versión de protocolo 3: las salas de la 0.1.2 no se mezclan con las de versiones anteriores.
+- El fondo del menú también muestra hoyos de Cumbres Nevadas.
+
+### Corregido
+- El cartel que aparece al caer al agua o al vacío decía "+1 golpe", pero ese castigo ya no existe: ahora dice "No suma golpe".
 
 ## [0.1.1] - 2026-12-16
 

@@ -27,12 +27,14 @@ import { powerFor } from '../game/power';
 const SHOWCASE: { course: CourseId; hole: number }[] = [
   { course: 'bosque', hole: 6 },
   { course: 'valle', hole: 4 },
+  { course: 'cumbres', hole: 0 },
   { course: 'desierto', hole: 2 },
   { course: 'orbita', hole: 6 },
   { course: 'bosque', hole: 13 },
   { course: 'desierto', hole: 10 },
   { course: 'valle', hole: 13 },
   { course: 'orbita', hole: 17 },
+  { course: 'cumbres', hole: 13 },
   { course: 'bosque', hole: 0 },
   { course: 'desierto', hole: 7 },
 ];

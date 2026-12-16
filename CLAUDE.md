@@ -4,7 +4,7 @@ Minigolf 3D multijugador P2P en el navegador (juego original, del género de Gol
 
 ## Comandos
 - `npm run dev` → http://localhost:5199 (`?net=local` = salas entre pestañas del mismo navegador, sin internet)
-- `npm test` (vitest: física, partida, 100 hoyos) · `npm run typecheck` · `npm run build` (estático en `dist/`, `base: './'`)
+- `npm test` (vitest: física, partida, 125 hoyos + tutorial) · `npm run typecheck` · `npm run build` (estático en `dist/`, `base: './'`)
 - `npx tsx scripts/check-levels.ts [valle|orbita|bosque|desierto|cumbres|tutorial] [n]` → valida formato y camino tee→hoyo (sin argumento: todos los de `COURSES`, tutorial incluido)
 - `npx tsx scripts/measure-power.ts` → cuánto rueda la pelota con cada potencia; si cambia `PHYS.maxShotSpeed` o la fricción, actualizar la tabla de `src/game/power.ts` (la usan el solver y los bots del menú)
 - `npm run solve -- [valle|orbita|bosque|desierto|cumbres|tutorial] [desde] [hasta] [-v]` → bot que juega cada hoyo con la física real; dice si se completa y si el par está bien (`ok` = par igual al bot o bot+1; `-v` muestra los tiros). Prueba hasta 11 golpes y apunta hasta 30 celdas adelante por el camino (hoyos largos).
@@ -13,7 +13,7 @@ Minigolf 3D multijugador P2P en el navegador (juego original, del género de Gol
 ## Arquitectura
 - `src/game/` TS puro (testeable sin navegador)
   - `constants.ts` física (PHYS: `maxShotSpeed` 21 ≈ 29 u rodando a fondo), reglas (RULES: 12 golpes máx, 90 s por hoyo, 9–25 hoyos, `oobPenalty` 0 = caer al agua/vacío no suma, `resetPenalty` 1 = R suma +1), cámara
-  - `levels/` formato ASCII → `layout.ts` (parseo, alturas, mods), `geometry.ts` (colisionadores/mallas), `pathfind.ts` (BFS), `courses/{valle,orbita,bosque,desierto}.ts` (25 hoyos c/u; bosque y desierto son más largos y tienen atajos de trickshot)
+  - `levels/` formato ASCII → `layout.ts` (parseo, alturas, mods), `geometry.ts` (colisionadores/mallas), `pathfind.ts` (BFS), `courses/{valle,orbita,bosque,desierto,cumbres}.ts` (25 hoyos c/u; bosque y desierto son más largos y tienen atajos de trickshot; cumbres son senderos de ~130–150 celdas, todos par 7, con 5–7 tramos y curvas con ventisquero para que no se doblen de un rebote)
   - `sim/Simulation.ts` física: piso analítico (interpolación bilineal) + Rapier sólo para paredes, barandas, hongos, postes, molinos y bloques cinemáticos y choque entre pelotas. Fricción de rodado propia. Fuera de límites (agua/vacío) = vuelve a la última posición segura sin castigo (`placeBall(..., setSafe=false)` sirve para probarlo).
   - `match/` `HostController` (autoridad: corre la simulación, fases lobby→intro→play→results→final, puntajes, espectadores) y `ClientController` (interpola snapshots a 20 Hz con ~110 ms de retraso). `scoring.ts`: tope de golpes `maxStrokesFor(par)` = max(12, par+5); timeout = min(tope, max(golpes+2, par+2)); el que entra tarde suma par+3 por hoyo perdido; `holeTimeScale(par)` = los hoyos de par 6+ tienen más tiempo (par 7 = ×1,5).
   - `RoomSettings.tutorial` (sólo sin conexión, lo arma `startTutorial()` en `ui/actions.ts`): sin reloj, sin tope de golpes, resultados cortos. El curso `courses/tutorial.ts` (1 hoyo, `TUTORIAL_ZONES` = estaciones) está en `COURSES` pero no en `COURSE_LIST` (no se elige en la sala).

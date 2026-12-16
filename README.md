@@ -39,8 +39,12 @@
     <td><img src="docs/desierto.jpg" alt="Un hoyo de Cañón del Sol"></td>
   </tr>
   <tr>
-    <td><img src="docs/sala.jpg" alt="Configuración de la sala con los 4 mapas"></td>
+    <td><img src="docs/sala.jpg" alt="Configuración de la sala con el carrusel de mapas"></td>
     <td><img src="docs/juego.jpg" alt="Un hoyo de Órbita Neón"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/cumbres.jpg" alt="Molino de troncos sobre el hielo en Cumbres Nevadas"></td>
+    <td><img src="docs/cumbres-aerea.jpg" alt="Vista aérea de un hoyo de Cumbres Nevadas con un arroyo"></td>
   </tr>
 </table>
 
@@ -107,7 +111,7 @@ Se abre en http://localhost:5199.
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo con recarga en vivo |
-| `npm test` | Tests: física, partida en red simulada y validación de los 100 hoyos |
+| `npm test` | Tests: física, partida en red simulada y validación de los 125 hoyos y el tutorial |
 | `npm run typecheck` | Chequeo de tipos de TypeScript |
 | `npm run build` | Build de producción en `dist/` |
 | `npm run preview` | Sirve el build para probarlo |

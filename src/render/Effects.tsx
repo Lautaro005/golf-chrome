@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { play } from '../audio/sfx';
 import type { ClientController } from '../game/match/ClientController';
+import { RULES } from '../game/constants';
 import { scoreLabel } from '../game/match/scoring';
 import { useApp } from '../state/store';
 import { view } from './viewState';
@@ -172,7 +173,10 @@ export function EventEffects({ client, cup, theme }: { client: ClientController;
             play('splash', sp.gain, sp.pan);
             if (pos) fx.splash(pos.x, Math.max(pos.y, -0.3), pos.z);
           } else play('fall', sp.gain, sp.pan);
-          if (isMe) toast(e.water ? '¡Al agua! +1 golpe' : '¡Afuera! +1 golpe', 'bad');
+          if (isMe) {
+            const extra = RULES.oobPenalty ? ` +${RULES.oobPenalty} golpe${RULES.oobPenalty > 1 ? 's' : ''}` : ' No suma golpe';
+            toast((e.water ? '¡Al agua!' : '¡Afuera!') + extra, 'bad');
+          }
           break;
         case 'holed': {
           play('cup', isMe ? 1 : sp.gain);
