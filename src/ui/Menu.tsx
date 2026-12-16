@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { play, unlockAudio } from '../audio/sfx';
 import { RULES } from '../game/constants';
-import { COURSE_LIST } from '../game/levels/courses';
+import { COURSE_LIST, getCourse } from '../game/levels/courses';
 import type { CourseId } from '../game/levels/types';
 import { DEFAULT_SETTINGS, type RoomSettings } from '../game/match/protocol';
 import { useApp } from '../state/store';
 import { cancelConnecting, createRoom, joinRoom, netModeFromUrl } from './actions';
-import { BallIcon, BallPicker, Segmented } from './common';
+import { BallCarousel, BallIcon, ballName, Carousel, Modal, Segmented } from './common';
+import { Icon } from './icons';
 import { ChangelogModal } from './Modals';
 
 function Logo() {
@@ -74,39 +75,41 @@ export function MainMenu() {
         <div className="menu-body">
           <NameField />
           <div className="field">
-            <span>Tu pelota</span>
-            <BallPicker value={profile.ball} onChange={(ball) => setProfile({ ball })} />
+            <span className="field-head">
+              Tu pelota <b>{ballName(profile.ball)}</b>
+            </span>
+            <BallCarousel value={profile.ball} onChange={(ball) => setProfile({ ball })} />
           </div>
           {error && <div className="error">{error}</div>}
-          <div className="menu-actions">
-            <button className="btn primary big" onClick={() => go('create')}>
-              Crear sala
+          <nav className="menu-actions" aria-label="Jugar">
+            <button className="btn primary big menu-btn" onClick={() => go('create')}>
+              <Icon name="plus" /> <span>Crear sala</span>
             </button>
-            <button className="btn big" onClick={() => go('join')}>
-              Unirse a una sala
+            <button className="btn big menu-btn" onClick={() => go('join')}>
+              <Icon name="enter" /> <span>Unirse a una sala</span>
             </button>
-          </div>
-          <div className="menu-secondary">
             <button
-              className="btn ghost"
+              className="btn big menu-btn soft"
               onClick={() => {
                 unlockAudio();
                 if (!profile.name.trim()) setProfile({ name: 'Jugador' });
                 createRoom({ ...DEFAULT_SETTINGS }, '', 'offline');
               }}
             >
-              Práctica solo
+              <Icon name="flag" /> <span>Práctica solo</span>
             </button>
-            <button className="btn ghost" onClick={() => set({ helpOpen: true })}>
-              Cómo jugar
-            </button>
-            <button className="btn ghost" onClick={() => set({ settingsOpen: true })}>
-              Ajustes
-            </button>
-          </div>
+            <div className="menu-row">
+              <button className="btn menu-btn soft" onClick={() => set({ helpOpen: true })}>
+                <Icon name="help" /> <span>Cómo jugar</span>
+              </button>
+              <button className="btn icon-square soft" onClick={() => set({ settingsOpen: true })} aria-label="Ajustes" title="Ajustes">
+                <Icon name="gear" size={22} />
+              </button>
+            </div>
+          </nav>
         </div>
         <footer className="menu-foot">
-          P2P sin servidores · {netModeFromUrl() === 'local' ? 'modo LOCAL (pestañas del mismo navegador)' : 'online'} · v{__APP_VERSION__}
+          P2P sin servidores · {netModeFromUrl() === 'local' ? 'modo LOCAL (pestañas del mismo navegador)' : 'online'}
         </footer>
       </aside>
       <button className="changelog-link" onClick={() => setChangelog(true)}>
@@ -118,32 +121,77 @@ export function MainMenu() {
   );
 }
 
-export function CourseCards({ value, onChange, disabled }: { value: CourseId; onChange: (c: CourseId) => void; disabled?: boolean }) {
+function CourseCard({ c, selected, disabled, onPick, big }: { c: (typeof COURSE_LIST)[number]; selected: boolean; disabled?: boolean; onPick: () => void; big?: boolean }) {
+  const parTotal = c.holes.reduce((a, h) => a + h.par, 0);
   return (
-    <div className="course-cards">
-      {COURSE_LIST.map((c) => (
-        <button key={c.id} type="button" disabled={disabled} className={`course-card ${c.id}${value === c.id ? ' selected' : ''}`} onClick={() => onChange(c.id)}>
-          <div className="course-art" />
-          <div className="course-info">
-            <strong>{c.name}</strong>
-            <span>{c.tagline}</span>
-            <small>{c.holes.length} hoyos</small>
-          </div>
+    <button
+      type="button"
+      disabled={disabled && !selected}
+      aria-pressed={selected}
+      className={`course-card ${c.id}${selected ? ' selected' : ''}${big ? ' big' : ''}${disabled ? ' locked' : ''}`}
+      onClick={() => !disabled && onPick()}
+    >
+      <div className="course-art">{selected && <span className="course-check"><Icon name="check" size={16} strokeWidth={3} /></span>}</div>
+      <div className="course-info">
+        <strong>{c.name}</strong>
+        <span>{big ? c.description : c.tagline}</span>
+        <small>
+          {c.holes.length} hoyos · par {parTotal}
+        </small>
+      </div>
+    </button>
+  );
+}
+
+/** Elegir mapa: título + "Ver todos" en la misma fila y un carrusel de tarjetas abajo. */
+export function CoursePicker({ value, onChange, disabled }: { value: CourseId; onChange: (c: CourseId) => void; disabled?: boolean }) {
+  const [all, setAll] = useState(false);
+  const idx = COURSE_LIST.findIndex((c) => c.id === value);
+  return (
+    <section className="course-picker">
+      <div className="section-head">
+        <h3>Mapa</h3>
+        <button type="button" className="btn ghost small" onClick={() => setAll(true)}>
+          <Icon name="grid" size={16} /> Ver todos los mapas
         </button>
-      ))}
-    </div>
+      </div>
+      <Carousel label="Mapas" selected={idx} className="course-carousel overlay">
+        {COURSE_LIST.map((c) => (
+          <CourseCard key={c.id} c={c} selected={c.id === value} disabled={disabled} onPick={() => onChange(c.id)} />
+        ))}
+      </Carousel>
+      {all && (
+        <Modal title="Todos los mapas" onClose={() => setAll(false)} wide>
+          <div className="course-gallery">
+            {COURSE_LIST.map((c) => (
+              <CourseCard
+                key={c.id}
+                c={c}
+                big
+                selected={c.id === value}
+                disabled={disabled}
+                onPick={() => {
+                  onChange(c.id);
+                  setAll(false);
+                }}
+              />
+            ))}
+          </div>
+          {disabled && <p className="hint">El mapa lo elige el anfitrión.</p>}
+        </Modal>
+      )}
+    </section>
   );
 }
 
 export function SettingsFields({ s, onChange, disabled }: { s: RoomSettings; onChange: (p: Partial<RoomSettings>) => void; disabled?: boolean }) {
-  const course = COURSE_LIST.find((c) => c.id === s.courseId)!;
+  const course = getCourse(s.courseId);
   const maxHoles = Math.min(RULES.maxHoles, course.holes.length);
   const minHoles = Math.min(RULES.minHoles, maxHoles);
   return (
+    <>
+    <CoursePicker value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} />
     <div className="form-grid">
-      <label>Mapa</label>
-      <CourseCards value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} />
-
       <label>Hoyos</label>
       <div className="row">
         <input type="range" min={minHoles} max={maxHoles} value={Math.min(s.holeCount, maxHoles)} disabled={disabled} onChange={(e) => onChange({ holeCount: Number(e.target.value) })} />
@@ -184,6 +232,7 @@ export function SettingsFields({ s, onChange, disabled }: { s: RoomSettings; onC
         <span className="num">{s.maxPlayers}</span>
       </div>
     </div>
+    </>
   );
 }
 

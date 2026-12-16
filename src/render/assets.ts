@@ -127,6 +127,7 @@ const THEME_ASSETS: Record<ThemeId, { tex: TexName[]; models: ModelName[] }> = {
   orbita: { tex: [], models: [] },
   bosque: { tex: ['mossyRock', 'mossyStoneWall', 'forestLeaves', 'barkBrown', 'pineBark', 'leavesCard'], models: ['fern', 'mossRocks', 'stump', 'deadTreeTrunk'] },
   desierto: { tex: ['redSandstone', 'sandstoneBlocks', 'aerialSand'], models: ['quiverTree', 'boulderA', 'boulderB', 'deadTreeTrunk'] },
+  cumbres: { tex: ['rockFace', 'aerialSand', 'barkBrown', 'pineBark'], models: ['boulderA', 'boulderB', 'deadTreeTrunk'] },
 };
 
 /** Precarga los assets de un tema para que el cambio de hoyo no tenga saltos. */

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { play } from '../audio/sfx';
 import type { HoleInfo } from '../game/match/ClientController';
 import type { RoomState } from '../game/match/protocol';
-import { scoreLabel } from '../game/match/scoring';
+import { holeTimeScale, scoreLabel } from '../game/match/scoring';
 import type { Session } from '../net/session';
 import { powerColor } from '../render/AimGuide';
 import { view } from '../render/viewState';
@@ -13,6 +13,9 @@ import { useApp } from '../state/store';
 import { copyText, inviteLink, leaveRoom, roomPassword } from './actions';
 import { BallIcon, fmtTime, slotColor, useTick } from './common';
 import { parsOf, Scoreboard } from './Scoreboard';
+import { TutorialComplete, TutorialGuide } from './Tutorial';
+import { RotateHint, TouchControls } from './TouchControls';
+import { Icon } from './icons';
 
 function useHoleInfo(session: Session): HoleInfo | null {
   const room = useApp((s) => s.room);
@@ -48,17 +51,28 @@ function TopBar({ session, room, hole }: { session: Session; room: RoomState; ho
   const me = session.client.me;
   const cur = me ? room.cur[me.id] : undefined;
   const rem = session.client.phaseRemainingMs();
-  const total = room.settings.timeLimit * 1000;
+  const total = room.settings.timeLimit * holeTimeScale(hole.def.par) * 1000;
   const urgent = room.phase === 'play' && rem < 15000;
+  const tutorial = !!room.settings.tutorial;
   return (
-    <div className="hud-top">
-      <div className="hud-card hole-card">
-        <span className="label">
-          Hoyo {room.holeIdx + 1}/{room.holeOrder.length}
-        </span>
-        <strong>{hole.def.name}</strong>
-        <span className="par">Par {hole.def.par}</span>
-      </div>
+    <div className={'hud-top' + (tutorial ? ' tutorial' : '')}>
+      {tutorial ? (
+        <div />
+      ) : (
+        <div className="hud-card hole-card">
+          <span className="label">
+            Hoyo {room.holeIdx + 1}/{room.holeOrder.length}
+          </span>
+          <strong>{hole.def.name}</strong>
+          <span className="par">Par {hole.def.par}</span>
+        </div>
+      )}
+      {tutorial ? (
+        <div className="hud-card timer tut-timer">
+          <span className="label">Tutorial</span>
+          <span>Sin reloj</span>
+        </div>
+      ) : (
       <div className={'hud-card timer' + (urgent ? ' urgent' : '')}>
         <span className="time">{room.phase === 'play' ? fmtTime(rem) : room.phase === 'intro' ? fmtTime(total) : '0:00'}</span>
         {room.phase === 'play' && (
@@ -67,6 +81,7 @@ function TopBar({ session, room, hole }: { session: Session; room: RoomState; ho
           </div>
         )}
       </div>
+      )}
       <div className="hud-card strokes-card">
         <span className="label">Golpes</span>
         <strong className="strokes">{cur?.strokes ?? 0}</strong>
@@ -139,23 +154,50 @@ function PowerMeter() {
 function Hints() {
   const [open, setOpen] = useState(true);
   const mode = useApp((s) => s.prefs.controlMode);
+  const input = useApp((s) => s.input);
   useEffect(() => {
     const t = setTimeout(() => setOpen(false), 14000);
     return () => clearTimeout(t);
   }, []);
+  const items: [string[], string][] =
+    input === 'pad'
+      ? [
+          [['A'], 'medidor'],
+          [['RT'], 'fuerza con el gatillo'],
+          [['Stick izq.'], 'apuntar'],
+          [['Stick der.'], 'cámara'],
+          [['Y'], 'vista aérea'],
+          [['X'], 'reiniciar (+1)'],
+          [['Select'], 'puntajes'],
+          [['Start'], 'menú'],
+        ]
+      : input === 'touch'
+        ? [
+            [['1 dedo'], 'arrastrá hacia atrás y soltá'],
+            [['2 dedos'], 'girar la cámara'],
+            [['Pellizcar'], 'zoom'],
+          ]
+        : [
+            [['Click'], mode === 'drag' ? 'arrastrá hacia atrás y soltá' : 'atrás y empujá'],
+            [['Espacio'], 'medidor'],
+            [['A', 'D'], 'apuntar'],
+            [['Rueda'], 'zoom'],
+            [['F'], 'vista aérea'],
+            [['R'], 'reiniciar (+1)'],
+            [['Tab'], 'puntajes'],
+            [['Esc'], 'menú'],
+          ];
   return (
     <div className={'hints' + (open ? ' open' : '')} onClick={() => setOpen((v) => !v)}>
       {open ? (
-        <>
-          <span><kbd>Click</kbd> {mode === 'drag' ? 'arrastrá hacia atrás y soltá' : 'atrás y empujá'}</span>
-          <span><kbd>Espacio</kbd> medidor</span>
-          <span><kbd>A</kbd><kbd>D</kbd> apuntar</span>
-          <span><kbd>Rueda</kbd> zoom</span>
-          <span><kbd>F</kbd> vista aérea</span>
-          <span><kbd>R</kbd> reiniciar (+1)</span>
-          <span><kbd>Tab</kbd> puntajes</span>
-          <span><kbd>Esc</kbd> menú</span>
-        </>
+        items.map(([keys, what]) => (
+          <span key={what}>
+            {keys.map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}{' '}
+            {what}
+          </span>
+        ))
       ) : (
         <span>
           <kbd>?</kbd> controles
@@ -218,8 +260,8 @@ function IntroBanner({ room, hole, session }: { room: RoomState; hole: HoleInfo;
         </span>
         <h2>{hole.def.name}</h2>
         <div className="intro-meta">
-          <span>Par {hole.def.par}</span>
-          <span>⏱ {fmtTime(room.settings.timeLimit * 1000)}</span>
+          {!room.settings.tutorial && <span>Par {hole.def.par}</span>}
+          <span>{room.settings.tutorial ? 'Sin reloj' : `⏱ ${fmtTime(room.settings.timeLimit * holeTimeScale(hole.def.par) * 1000)}`}</span>
         </div>
         {hole.def.tip && <p className="tip">{hole.def.tip}</p>}
         <div className="count">{n > 0 ? n : '¡Ya!'}</div>
@@ -254,7 +296,7 @@ function ResultsPanel({ room, session }: { room: RoomState; session: Session }) 
             </li>
           ))}
         </ul>
-        <p className="next">{last ? `Resultado final en ${rem}…` : `Siguiente hoyo en ${rem}…`}</p>
+        <p className="results-next">{last ? `Resultado final en ${rem}…` : `Siguiente hoyo en ${rem}…`}</p>
       </div>
     </div>
   );
@@ -366,6 +408,7 @@ export function Hud({ session }: { session: Session }) {
   const room = useApp((s) => s.room);
   const showScores = useApp((s) => s.showScores);
   const menuOpen = useApp((s) => s.menuOpen);
+  const touch = useApp((s) => s.input === 'touch');
   const hole = useHoleInfo(session);
   usePhaseSounds(session, room!);
   useEffect(() => {
@@ -377,20 +420,23 @@ export function Hud({ session }: { session: Session }) {
   }, []);
   if (!room || !hole) return null;
   const selfId = session.client.selfId;
+  const tutorial = !!room.settings.tutorial;
   return (
-    <div className="hud">
+    <div className={'hud' + (touch ? ' touch' : '')}>
       <TopBar session={session} room={room} hole={hole} />
-      <PlayersMini room={room} selfId={selfId} />
+      {!tutorial && <PlayersMini room={room} selfId={selfId} />}
       {room.phase === 'play' && (
         <>
           <PowerMeter />
-          <SpectatorBanner room={room} session={session} />
+          {!tutorial && <SpectatorBanner room={room} session={session} />}
           <WaitBall session={session} room={room} />
-          <Hints />
+          {tutorial ? <TutorialGuide session={session} /> : !touch && <Hints />}
+          {touch && <TouchControls session={session} />}
         </>
       )}
+      {touch && room.phase !== 'final' && <RotateHint />}
       {room.phase === 'intro' && <IntroBanner room={room} hole={hole} session={session} />}
-      {room.phase === 'results' && <ResultsPanel room={room} session={session} />}
+      {room.phase === 'results' && (tutorial ? <TutorialComplete session={session} /> : <ResultsPanel room={room} session={session} />)}
       {showScores && (
         <div className="scores-overlay">
           <div className="panel">
@@ -400,7 +446,7 @@ export function Hud({ session }: { session: Session }) {
         </div>
       )}
       <button className="hud-menu-btn icon-btn" onClick={() => useApp.getState().set({ menuOpen: true })} aria-label="Menú">
-        ☰
+        <Icon name="menu" size={20} />
       </button>
       <button
         className="hud-scores-btn icon-btn"
@@ -409,7 +455,7 @@ export function Hud({ session }: { session: Session }) {
         onPointerLeave={() => useApp.getState().set({ showScores: false })}
         aria-label="Puntajes"
       >
-        ▤
+        <Icon name="list" size={20} />
       </button>
       {menuOpen && <PauseMenu session={session} room={room} />}
     </div>

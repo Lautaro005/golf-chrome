@@ -1,9 +1,8 @@
 // Tabla de puntajes (Tab) y la usada en resultados / final.
 
-import { RULES } from '../game/constants';
 import { getCourse } from '../game/levels/courses';
 import type { RoomState } from '../game/match/protocol';
-import { relToPar, standings } from '../game/match/scoring';
+import { maxStrokesFor, relToPar, standings } from '../game/match/scoring';
 import { BallIcon, slotColor } from './common';
 
 export function parsOf(room: RoomState): number[] {
@@ -15,7 +14,7 @@ function cellClass(v: number, par: number) {
   if (v === 1) return 'ace';
   if (v < par) return 'under';
   if (v === par) return 'par';
-  if (v >= RULES.maxStrokes) return 'max';
+  if (v >= maxStrokesFor(par)) return 'max';
   return 'over';
 }
 

@@ -1,13 +1,13 @@
 // Chequeo rápido de todos los hoyos: avisos del parser, tamaño, conexión salida→hoyo y
 // largo del camino. Uso: npx tsx scripts/check-levels.ts [valle|orbita] [nºhoyo]
 
-import { COURSE_LIST } from '../src/game/levels/courses';
+import { COURSES } from '../src/game/levels/courses';
 import { parseHole } from '../src/game/levels/layout';
 import { shortestPath } from '../src/game/levels/pathfind';
 
 const [courseArg, holeArg] = process.argv.slice(2);
 let bad = 0;
-for (const course of COURSE_LIST) {
+for (const course of Object.values(COURSES)) {
   if (courseArg && course.id !== courseArg) continue;
   console.log(`\n== ${course.name} (${course.holes.length} hoyos)`);
   course.holes.forEach((def, i) => {

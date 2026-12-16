@@ -1,11 +1,12 @@
 // Piezas chicas reutilizadas por varias pantallas.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { play } from '../audio/sfx';
 import { BALL_STYLES } from '../game/balls';
 import { PLAYER_COLORS } from '../game/constants';
 import { ballThumb } from '../render/ballTextures';
 import { useApp } from '../state/store';
+import { Icon } from './icons';
 
 /** Fuerza un re-render cada `ms` (relojes, cuentas regresivas). */
 export function useTick(ms: number) {
@@ -43,28 +44,92 @@ export function slotColor(slot: number) {
   return PLAYER_COLORS[slot % PLAYER_COLORS.length];
 }
 
-export function BallPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+/**
+ * Fila horizontal con flechas a los costados (scroll-snap). `selected` = índice del hijo que
+ * tiene que quedar a la vista. Las flechas se apagan cuando no hay más para ver de ese lado.
+ */
+export function Carousel({ children, selected, label, className }: { children: ReactNode; selected?: number; label: string; className?: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const update = useCallback(() => {
+    const el = track.current;
+    if (!el) return;
+    setEdges({ start: el.scrollLeft <= 2, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2 });
+  }, []);
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+  useEffect(() => {
+    const el = track.current;
+    const item = selected !== undefined && selected >= 0 ? (el?.children[selected] as HTMLElement | undefined) : undefined;
+    if (!el || !item) return;
+    const pad = 12;
+    if (item.offsetLeft < el.scrollLeft + pad) el.scrollTo({ left: item.offsetLeft - pad, behavior: 'smooth' });
+    else if (item.offsetLeft + item.offsetWidth > el.scrollLeft + el.clientWidth - pad)
+      el.scrollTo({ left: item.offsetLeft + item.offsetWidth - el.clientWidth + pad, behavior: 'smooth' });
+  }, [selected]);
+  const page = (dir: number) => {
+    const el = track.current;
+    if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.75), behavior: 'smooth' });
+  };
   return (
-    <div className="ball-picker" role="radiogroup" aria-label="Estilo de pelota">
-      {BALL_STYLES.map((b) => (
+    <div className={'carousel' + (className ? ' ' + className : '') + (edges.start ? ' at-start' : '') + (edges.end ? ' at-end' : '')}>
+      <button type="button" className="carousel-arrow prev" onClick={() => page(-1)} disabled={edges.start} aria-label={`${label}: anteriores`} tabIndex={-1}>
+        <Icon name="left" size={18} />
+      </button>
+      <div className="carousel-track" ref={track} onScroll={update} role="group" aria-label={label}>
+        {children}
+      </div>
+      <button type="button" className="carousel-arrow next" onClick={() => page(1)} disabled={edges.end} aria-label={`${label}: siguientes`} tabIndex={-1}>
+        <Icon name="right" size={18} />
+      </button>
+    </div>
+  );
+}
+
+/** Carrusel de pelotas en una sola fila (menú y sala). ←/→ con foco adentro cambian la pelota. */
+export function BallCarousel({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const idx = Math.max(0, BALL_STYLES.findIndex((b) => b.id === value));
+  const pick = (i: number) => {
+    play('ui', 0.5);
+    onChange(BALL_STYLES[i].id);
+  };
+  return (
+    <Carousel label="Pelotas" selected={idx} className="ball-carousel">
+      {BALL_STYLES.map((b, i) => (
         <button
           key={b.id}
           type="button"
           role="radio"
-          aria-checked={value === b.id}
-          className={'ball-option' + (value === b.id ? ' selected' : '')}
-          onClick={() => {
-            play('ui', 0.5);
-            onChange(b.id);
-          }}
+          aria-checked={i === idx}
+          aria-label={b.name}
           title={b.name}
+          tabIndex={i === idx ? 0 : -1}
+          className={'ball-chip' + (i === idx ? ' selected' : '')}
+          onClick={() => pick(i)}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const track = e.currentTarget.parentElement;
+            const next = (i + (e.key === 'ArrowRight' ? 1 : -1) + BALL_STYLES.length) % BALL_STYLES.length;
+            pick(next);
+            requestAnimationFrame(() => (track?.children[next] as HTMLElement | undefined)?.focus());
+          }}
         >
-          <BallIcon id={b.id} size={44} />
-          <span>{b.name}</span>
+          <BallIcon id={b.id} size={40} />
         </button>
       ))}
-    </div>
+    </Carousel>
   );
+}
+
+export function ballName(id: string): string {
+  return BALL_STYLES.find((b) => b.id === id)?.name ?? '';
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {

@@ -4,11 +4,13 @@ import { useEffect } from 'react';
 import { setVolume, unlockAudio } from '../audio/sfx';
 import { GameCanvas } from '../render/GameScene';
 import { MenuBackdrop } from '../render/MenuBackdrop';
+import { useGamepad } from '../render/gamepad';
 import { useApp } from '../state/store';
 import { clearInviteHash, readInvite } from './actions';
 import { Toasts } from './common';
 import { FinalPanel, Hud } from './Hud';
 import { Lobby } from './Lobby';
+import { TutorialComplete } from './Tutorial';
 import { CreateRoom, JoinRoom, MainMenu } from './Menu';
 import { HelpModal, SettingsModal } from './Modals';
 
@@ -18,6 +20,7 @@ export function App() {
   const room = useApp((s) => s.room);
   const settingsOpen = useApp((s) => s.settingsOpen);
   const helpOpen = useApp((s) => s.helpOpen);
+  useGamepad();
 
   useEffect(() => {
     setVolume(useApp.getState().prefs.volume);
@@ -52,8 +55,8 @@ export function App() {
       {screen === 'menu' && <MainMenu />}
       {screen === 'create' && <CreateRoom />}
       {screen === 'join' && <JoinRoom />}
-      {inRoom && room!.phase === 'lobby' && <Lobby />}
-      {inRoom && room!.phase === 'final' && <FinalPanel session={session!} />}
+      {inRoom && room!.phase === 'lobby' && !room!.settings.tutorial && <Lobby />}
+      {inRoom && room!.phase === 'final' && (room!.settings.tutorial ? <TutorialComplete session={session!} /> : <FinalPanel session={session!} />)}
       {playing && (
         <>
           <GameCanvas client={session!.client} />

@@ -12,6 +12,7 @@ import { CameraRig } from './CameraRig';
 import { useGameControls } from './controls';
 import { EventEffects, Particles } from './Effects';
 import { THEMES } from './theme';
+import { TutorialBeacon } from './TutorialBeacon';
 import { World } from './World';
 
 /** El hoyo actual del cliente, re-renderizando cuando cambia. */
@@ -35,6 +36,7 @@ function HoleScene({ client, hole, high }: { client: ClientController; hole: Hol
       <Balls client={client} players={players} selfId={client.selfId} cup={cup} />
       <AimGuide client={client} layout={hole.layout} />
       <CameraRig client={client} layout={hole.layout} holeKey={hole.key} />
+      {room?.settings.tutorial && <TutorialBeacon layout={hole.layout} />}
       <Particles />
       <EventEffects client={client} cup={cup} theme={theme} />
       {high && (

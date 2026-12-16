@@ -2,10 +2,10 @@
 // usando la MISMA física que el juego. Sirve para comprobar que todos los hoyos se pueden
 // completar y para calibrar el par.
 //
-// Uso: npx tsx scripts/solve-holes.ts [valle|orbita] [desde] [hasta]
-//   ej: npx tsx scripts/solve-holes.ts orbita 1 5
+// Uso: npx tsx scripts/solve-holes.ts [valle|orbita|bosque|desierto|cumbres|tutorial] [desde] [hasta] [-v]
+//   ej: npx tsx scripts/solve-holes.ts orbita 1 5   (sin mapa: todos menos el tutorial)
 
-import { COURSE_LIST } from '../src/game/levels/courses';
+import { COURSES } from '../src/game/levels/courses';
 import { buildGeometry } from '../src/game/levels/geometry';
 import { getCell, parseHole, type HoleLayout } from '../src/game/levels/layout';
 import { distanceToCup, neighbors } from '../src/game/levels/pathfind';
@@ -16,7 +16,8 @@ import { powerFor } from '../src/game/power';
 const VERBOSE = process.argv.includes('-v');
 const [courseArg, fromArg, toArg] = process.argv.slice(2).filter((a) => a !== '-v');
 const BEAM = 4;
-const MAX_DEPTH = 7;
+/** Golpes máximos que prueba el bot (los hoyos largos de Cumbres son par 7). */
+const MAX_DEPTH = 11;
 const ID = 'bot';
 
 interface State { x: number; y: number; z: number; strokes: number; score: number; path: string[] }
@@ -45,8 +46,9 @@ function shotsFor(L: HoleLayout, dist: Int32Array, st: State): [number, number, 
   // 2) puntos intermedios siguiendo el campo de distancias
   let c = getCell(L, Math.floor(st.x), Math.floor(st.z));
   const idx = (cc: { x: number; z: number }) => cc.z * L.w + cc.x;
-  const marks = new Set([2, 4, 6, 9, 13, 18]);
-  for (let k = 1; c && k <= 18; k++) {
+  // hasta 30 celdas por el camino: en los hoyos largos un tiro a fondo rueda ~29
+  const marks = new Set([2, 4, 6, 9, 13, 18, 24, 30]);
+  for (let k = 1; c && k <= 30; k++) {
     const here = dist[idx(c)];
     if (here <= 0) break;
     let best = null;
@@ -92,8 +94,8 @@ function fmtShot(st: State, shot: [number, number, number]) {
 
 async function main() {
   const R = await loadRapier();
-  for (const course of COURSE_LIST) {
-    if (courseArg && course.id !== courseArg) continue;
+  for (const course of Object.values(COURSES)) {
+    if (courseArg ? course.id !== courseArg : course.id === 'tutorial') continue;
     const from = Number(fromArg ?? 1);
     const to = Number(toArg ?? course.holes.length);
     for (let h = from; h <= to; h++) {

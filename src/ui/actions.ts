@@ -1,7 +1,7 @@
 // Acciones de alto nivel de la UI: crear / unirse / salir de una sala, links de invitación.
 
 import { play } from '../audio/sfx';
-import type { RoomSettings } from '../game/match/protocol';
+import { DEFAULT_SETTINGS, type RoomSettings } from '../game/match/protocol';
 import { makeRoomCode, normalizeCode, Session, type EndReason, type NetMode } from '../net/session';
 import { useApp } from '../state/store';
 
@@ -77,6 +77,17 @@ export async function createRoom(settings: RoomSettings, password: string, mode:
     console.error(err);
     useApp.getState().set({ connecting: null, error: 'No se pudo crear la sala: ' + (err as Error).message });
   }
+}
+
+/** Tutorial guiado: práctica sin conexión en el hoyo del tutorial, arranca sin pasar por la sala. */
+export async function startTutorial() {
+  const st = useApp.getState();
+  if (st.connecting || st.session) return;
+  if (!st.profile.name.trim()) st.setProfile({ name: 'Jugador' });
+  st.set({ helpOpen: false, settingsOpen: false });
+  await createRoom({ ...DEFAULT_SETTINGS, courseId: 'tutorial', holeCount: 1, order: 'seq', collisions: false, tutorial: true }, '', 'offline');
+  const session = useApp.getState().session;
+  if (session?.host && session.client.room?.settings.tutorial) session.host.startMatch();
 }
 
 export async function joinRoom(rawCode: string, password: string, mode: NetMode = netModeFromUrl()) {

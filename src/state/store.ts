@@ -16,6 +16,9 @@ export interface Prefs {
   quality: 'high' | 'low';
 }
 
+/** Con qué está jugando la persona (cambia textos de ayuda y controles en pantalla). */
+export type InputKind = 'mouse' | 'touch' | 'pad';
+
 export interface Profile {
   name: string;
   ball: string;
@@ -44,7 +47,11 @@ interface AppState {
   menuOpen: boolean;
   settingsOpen: boolean;
   helpOpen: boolean;
+  input: InputKind;
+  /** Hay un joystick conectado. */
+  padConnected: boolean;
   set: (patch: Partial<AppState>) => void;
+  setInput: (k: InputKind) => void;
   setProfile: (p: Partial<Profile>) => void;
   setPrefs: (p: Partial<Prefs>) => void;
   toast: (text: string, kind?: Toast['kind'], big?: boolean) => void;
@@ -70,6 +77,9 @@ function save(key: string, value: unknown) {
   }
 }
 
+/** Pantalla táctil sin mouse (celulares y tablets). */
+export const isTouchDevice = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
 const initialProfile = load<Profile>(LS_PROFILE, { name: '', ball: DEFAULT_BALL });
 if (!isBallStyle(initialProfile.ball)) initialProfile.ball = DEFAULT_BALL;
 
@@ -78,7 +88,8 @@ let toastId = 1;
 export const useApp = create<AppState>((set, get) => ({
   screen: 'menu',
   profile: initialProfile,
-  prefs: load<Prefs>(LS_PREFS, { volume: 0.7, controlMode: 'drag', sensitivity: 1, quality: 'high' }),
+  // en celulares arranca en calidad liviana (se puede cambiar en Ajustes)
+  prefs: load<Prefs>(LS_PREFS, { volume: 0.7, controlMode: 'drag', sensitivity: 1, quality: isTouchDevice ? 'low' : 'high' }),
   session: null,
   room: null,
   connecting: null,
@@ -90,7 +101,12 @@ export const useApp = create<AppState>((set, get) => ({
   menuOpen: false,
   settingsOpen: false,
   helpOpen: false,
+  input: isTouchDevice ? 'touch' : 'mouse',
+  padConnected: false,
   set: (patch) => set(patch),
+  setInput: (k) => {
+    if (get().input !== k) set({ input: k });
+  },
   setProfile: (p) => {
     const profile = { ...get().profile, ...p };
     save(LS_PROFILE, profile);
