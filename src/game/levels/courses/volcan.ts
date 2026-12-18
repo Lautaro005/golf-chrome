@@ -7,7 +7,7 @@ export const volcan: CourseDef = {
   id: 'volcan',
   name: 'Isla del Volcán',
   tagline: 'Cañones, toboganes y lava',
-  description: 'Una isla tropical con el volcán despierto: cañones piratas, toboganes de obsidiana, géiseres, péndulos, rocas que ruedan y columnas que suben y bajan. Los hoyos más largos y movidos del juego.',
+  description: 'Una isla tropical con el volcán despierto: cañones, toboganes de bambú, géiseres, péndulos y bombas de lava. Los hoyos más largos y movidos.',
   theme: 'volcan',
   holes: [
     // 1 ─────────────────────────────────────────────────────────────

@@ -108,7 +108,7 @@ export function CourseView({ layout, geo, theme, getTime, q, seed = 1, holeNumbe
     const strips = neon ? railStrips(geo) : null;
     // agua: una lámina por celda
     const waterCells = layout.cells.filter((c) => c.kind === 'solid' && c.surface === 'water');
-    const water = waterCells.length ? { geometry: cellDecalGeometry(waterCells, GRID.waterDepth + GRID.waterSurface, undefined, 0), ...(theme.lava ? lavaMaterial(surfs.lava, q, { scale: 3.6, melt: 0.62, mask }) : waterMaterial(theme, mask, q)) } : null;
+    const water = waterCells.length ? { geometry: cellDecalGeometry(waterCells, GRID.waterDepth + GRID.waterSurface, undefined, 0), ...(theme.lava ? lavaMaterial(surfs.lava, q, { scale: 3.6, melt: 0.47, mask }) : waterMaterial(theme, mask, q)) } : null;
     // pasto 3D: capas finas sobre las celdas de pasto
     let shells: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
     if (q.turfShells && !neon)

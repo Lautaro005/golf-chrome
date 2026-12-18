@@ -181,7 +181,7 @@ export const COURSES_EN: Record<CourseId, CourseText> = {
   volcan: {
     name: 'Volcano Island',
     tagline: 'Cannons, slides and lava',
-    description: 'A tropical island with a wide-awake volcano: pirate cannons, water slides, geysers, pendulums, rolling boulders and columns that rise and fall. The longest and liveliest holes in the game.',
+    description: 'A tropical island with a wide-awake volcano: cannons, bamboo slides, geysers, pendulums and lava bombs. The longest, liveliest holes.',
     holes: [
       ['Shipwreck Beach', 'Welcome to the island: wait for the pendulum to swing away, cross the columns as they drop and brake in the black sand on every bend.'],
       ["The Captain's Cannon", 'Roll into the cannon at the end of the first islet: the fuse lights itself and shoots you across the lava.'],

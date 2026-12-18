@@ -1,5 +1,5 @@
 // Mide cuánto rueda la pelota en pasto plano según la potencia (para la tabla powerFor
-// de scripts/solve-holes.ts y render/MenuBackdrop.tsx). Uso: npx tsx scripts/measure-power.ts
+// de scripts/solve-holes.ts y render/MenuScenes.tsx). Uso: npx tsx scripts/measure-power.ts
 import { loadRapier } from '../src/game/sim/rapier';
 import { parseHole } from '../src/game/levels/layout';
 import { Simulation } from '../src/game/sim/Simulation';

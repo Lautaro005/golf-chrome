@@ -1,7 +1,7 @@
 {
   "name": "golf-chrome",
   "private": true,
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Minigolf 3D multijugador P2P en el navegador",
   "license": "MIT",
   "homepage": "https://lautaro005.github.io/golf-chrome/",

@@ -37,8 +37,8 @@ export const TUTORIAL_STEPS: Step[] = [
   {
     title: ['¡Bienvenido!', 'Welcome!'],
     text: [
-      'Vas a recorrer un hoyo con todo lo que hay en el juego. Seguí la **luz verde**: cada estación te enseña algo. Acá no hay reloj ni límite de golpes.',
-      'You are going to play a hole with everything in the game. Follow the **green light**: each station teaches you something. There is no clock and no stroke limit here.',
+      'Vas a recorrer un hoyo con lo básico del juego. Seguí la **luz verde**: cada estación te enseña algo. Acá no hay reloj ni límite de golpes.',
+      'You are going to play a hole with the basics of the game. Follow the **green light**: each station teaches you something. There is no clock and no stroke limit here.',
     ],
     check: 'start',
   },

@@ -103,7 +103,7 @@ class Island extends Terrain {
     return THREE.MathUtils.lerp(lip - 1.1 * smooth(3.6 - d, 0, 1.6), h, smooth(d, 4.6, 11));
   }
   /** ¿Se puede plantar algo acá? */
-  dry = (p: Plant) => p.y > this.seaY + 0.7 && this.toRiver(p.x, p.z).d > 5.2;
+  dry = (p: Plant) => p.y > this.seaY + 0.7 && this.toRiver(p.x, p.z).d > 5.2 && this.cone(p.x, p.z) < 10;
 }
 
 export function VolcanScenery({ layout, groundY, seed, q }: { layout: HoleLayout; groundY: number; seed: number; q: Quality }) {
