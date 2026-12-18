@@ -12,9 +12,12 @@ import { FinalPanel, Hud } from './Hud';
 import { Lobby } from './Lobby';
 import { TutorialComplete } from './Tutorial';
 import { CreateRoom, JoinRoom, MainMenu } from './Menu';
-import { HelpModal, SettingsModal } from './Modals';
+import { HelpModal } from './Modals';
+import { SettingsModal } from './Settings';
 
 export function App() {
+  // al cambiar el idioma se vuelve a dibujar toda la UI (los textos salen de t())
+  useApp((s) => s.prefs.lang);
   const screen = useApp((s) => s.screen);
   const session = useApp((s) => s.session);
   const room = useApp((s) => s.room);

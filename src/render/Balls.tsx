@@ -8,17 +8,24 @@ import { getBallStyle } from '../game/balls';
 import { PHYS, PLAYER_COLORS } from '../game/constants';
 import type { BallView } from '../game/match/ClientController';
 import type { PlayerPublic } from '../game/match/protocol';
-import { ballTextures } from './ballTextures';
+import { ballTextures, dimpleNormals } from './ballTextures';
 import { CUP_DEPTH } from './Cup';
 
 export function useBallMaterial(styleId: string) {
   return useMemo(() => {
     const st = getBallStyle(styleId);
     const tex = ballTextures(st.id);
-    const m = new THREE.MeshStandardMaterial({
+    const m = new THREE.MeshPhysicalMaterial({
       map: tex.map,
       metalness: st.metalness,
       roughness: st.roughness,
+      // barniz brillante sobre los hoyuelos, como una pelota de verdad
+      clearcoat: st.metalness > 0.5 ? 0 : 0.7,
+      clearcoatRoughness: 0.12,
+      normalMap: dimpleNormals(),
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      clearcoatNormalMap: dimpleNormals(),
+      clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
     });
     if (st.emissive > 0) {
       m.emissive = new THREE.Color('#ffffff');
@@ -175,10 +182,10 @@ function BallMesh({ player, client, isMe, holeCup }: { player: PlayerPublic; cli
     <>
       <group ref={group}>
         <mesh ref={mesh} material={mat} castShadow>
-          <sphereGeometry args={[PHYS.ballRadius, 32, 24]} />
+          <sphereGeometry args={[PHYS.ballRadius, 48, 32]} />
         </mesh>
         {isMe && (
-          <mesh rotation-x={-Math.PI / 2} position-y={-PHYS.ballRadius + 0.02}>
+          <mesh rotation-x={-Math.PI / 2} position-y={-PHYS.ballRadius + 0.07}>
             <ringGeometry args={[0.28, 0.33, 32]} />
             <meshBasicMaterial color={color} transparent opacity={0.8} depthWrite={false} />
           </mesh>

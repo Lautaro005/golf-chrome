@@ -6,9 +6,12 @@ import { RULES } from '../game/constants';
 import { COURSE_LIST, getCourse } from '../game/levels/courses';
 import type { CourseId } from '../game/levels/types';
 import { DEFAULT_SETTINGS, type RoomSettings } from '../game/match/protocol';
+import { recommendedTime } from '../game/match/scoring';
+import { t } from '../i18n';
+import { ballName, courseText } from '../i18n/game';
 import { useApp } from '../state/store';
 import { cancelConnecting, createRoom, joinRoom, netModeFromUrl } from './actions';
-import { BallCarousel, BallIcon, ballName, Carousel, Modal, Segmented } from './common';
+import { BallCarousel, BallIcon, Carousel, fmtTime, Modal, Segmented } from './common';
 import { Icon } from './icons';
 import { ChangelogModal } from './Modals';
 
@@ -21,7 +24,7 @@ function Logo() {
           Golf <em>Chrome</em>
         </h1>
       </div>
-      <p>Minigolf multijugador en el navegador</p>
+      <p>{t('Minigolf multijugador en el navegador', 'Multiplayer minigolf in your browser')}</p>
     </div>
   );
 }
@@ -31,8 +34,8 @@ function NameField() {
   const setProfile = useApp((s) => s.setProfile);
   return (
     <label className="field">
-      <span>Tu nombre</span>
-      <input value={name} maxLength={16} placeholder="Escribí tu nombre" onChange={(e) => setProfile({ name: e.target.value })} autoComplete="nickname" spellCheck={false} />
+      <span>{t('Tu nombre', 'Your name')}</span>
+      <input value={name} maxLength={16} placeholder={t('Escribí tu nombre', 'Type your name')} onChange={(e) => setProfile({ name: e.target.value })} autoComplete="nickname" spellCheck={false} />
     </label>
   );
 }
@@ -46,7 +49,7 @@ function ConnectingOverlay() {
         <div className="spinner" />
         <p>{connecting}</p>
         <button className="btn ghost" onClick={cancelConnecting}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </button>
       </div>
     </div>
@@ -63,7 +66,7 @@ export function MainMenu() {
     unlockAudio();
     play('ui', 0.6);
     if (!profile.name.trim()) {
-      set({ error: 'Poné tu nombre antes de jugar.' });
+      set({ error: t('Poné tu nombre antes de jugar.', 'Enter your name before playing.') });
       return;
     }
     set({ screen, error: null });
@@ -76,40 +79,40 @@ export function MainMenu() {
           <NameField />
           <div className="field">
             <span className="field-head">
-              Tu pelota <b>{ballName(profile.ball)}</b>
+              {t('Tu pelota', 'Your ball')} <b>{ballName(profile.ball)}</b>
             </span>
             <BallCarousel value={profile.ball} onChange={(ball) => setProfile({ ball })} />
           </div>
           {error && <div className="error">{error}</div>}
-          <nav className="menu-actions" aria-label="Jugar">
+          <nav className="menu-actions" aria-label={t('Jugar', 'Play')}>
             <button className="btn primary big menu-btn" onClick={() => go('create')}>
-              <Icon name="plus" /> <span>Crear sala</span>
+              <Icon name="plus" /> <span>{t('Crear sala', 'Create room')}</span>
             </button>
             <button className="btn big menu-btn" onClick={() => go('join')}>
-              <Icon name="enter" /> <span>Unirse a una sala</span>
+              <Icon name="enter" /> <span>{t('Unirse a una sala', 'Join a room')}</span>
             </button>
             <button
               className="btn big menu-btn soft"
               onClick={() => {
                 unlockAudio();
-                if (!profile.name.trim()) setProfile({ name: 'Jugador' });
+                if (!profile.name.trim()) setProfile({ name: t('Jugador', 'Player') });
                 createRoom({ ...DEFAULT_SETTINGS }, '', 'offline');
               }}
             >
-              <Icon name="flag" /> <span>Práctica solo</span>
+              <Icon name="flag" /> <span>{t('Práctica solo', 'Solo practice')}</span>
             </button>
             <div className="menu-row">
               <button className="btn menu-btn soft" onClick={() => set({ helpOpen: true })}>
-                <Icon name="help" /> <span>Cómo jugar</span>
+                <Icon name="help" /> <span>{t('Cómo jugar', 'How to play')}</span>
               </button>
-              <button className="btn icon-square soft" onClick={() => set({ settingsOpen: true })} aria-label="Ajustes" title="Ajustes">
+              <button className="btn icon-square soft" onClick={() => set({ settingsOpen: true })} aria-label={t('Ajustes', 'Settings')} title={t('Ajustes', 'Settings')}>
                 <Icon name="gear" size={22} />
               </button>
             </div>
           </nav>
         </div>
         <footer className="menu-foot">
-          P2P sin servidores · {netModeFromUrl() === 'local' ? 'modo LOCAL (pestañas del mismo navegador)' : 'online'}
+          {t('P2P sin servidores', 'Serverless P2P')} · {netModeFromUrl() === 'local' ? t('modo LOCAL (pestañas del mismo navegador)', 'LOCAL mode (tabs of the same browser)') : 'online'}
         </footer>
       </aside>
       <button className="changelog-link" onClick={() => setChangelog(true)}>
@@ -123,6 +126,7 @@ export function MainMenu() {
 
 function CourseCard({ c, selected, disabled, onPick, big }: { c: (typeof COURSE_LIST)[number]; selected: boolean; disabled?: boolean; onPick: () => void; big?: boolean }) {
   const parTotal = c.holes.reduce((a, h) => a + h.par, 0);
+  const text = courseText(c);
   return (
     <button
       type="button"
@@ -133,10 +137,10 @@ function CourseCard({ c, selected, disabled, onPick, big }: { c: (typeof COURSE_
     >
       <div className="course-art">{selected && <span className="course-check"><Icon name="check" size={16} strokeWidth={3} /></span>}</div>
       <div className="course-info">
-        <strong>{c.name}</strong>
-        <span>{big ? c.description : c.tagline}</span>
+        <strong>{text.name}</strong>
+        <span>{big ? text.description : text.tagline}</span>
         <small>
-          {c.holes.length} hoyos · par {parTotal}
+          {c.holes.length} {t('hoyos', 'holes')} · par {parTotal}
         </small>
       </div>
     </button>
@@ -150,18 +154,18 @@ export function CoursePicker({ value, onChange, disabled }: { value: CourseId; o
   return (
     <section className="course-picker">
       <div className="section-head">
-        <h3>Mapa</h3>
+        <h3>{t('Mapa', 'Map')}</h3>
         <button type="button" className="btn ghost small" onClick={() => setAll(true)}>
-          <Icon name="grid" size={16} /> Ver todos los mapas
+          <Icon name="grid" size={16} /> {t('Ver todos los mapas', 'See all maps')}
         </button>
       </div>
-      <Carousel label="Mapas" selected={idx} className="course-carousel overlay">
+      <Carousel label={t('Mapas', 'Maps')} selected={idx} className="course-carousel overlay">
         {COURSE_LIST.map((c) => (
           <CourseCard key={c.id} c={c} selected={c.id === value} disabled={disabled} onPick={() => onChange(c.id)} />
         ))}
       </Carousel>
       {all && (
-        <Modal title="Todos los mapas" onClose={() => setAll(false)} wide>
+        <Modal title={t('Todos los mapas', 'All maps')} onClose={() => setAll(false)} wide>
           <div className="course-gallery">
             {COURSE_LIST.map((c) => (
               <CourseCard
@@ -177,7 +181,7 @@ export function CoursePicker({ value, onChange, disabled }: { value: CourseId; o
               />
             ))}
           </div>
-          {disabled && <p className="hint">El mapa lo elige el anfitrión.</p>}
+          {disabled && <p className="hint">{t('El mapa lo elige el anfitrión.', 'The host picks the map.')}</p>}
         </Modal>
       )}
     </section>
@@ -188,45 +192,66 @@ export function SettingsFields({ s, onChange, disabled }: { s: RoomSettings; onC
   const course = getCourse(s.courseId);
   const maxHoles = Math.min(RULES.maxHoles, course.holes.length);
   const minHoles = Math.min(RULES.minHoles, maxHoles);
+  const maxPar = Math.max(...course.holes.map((h) => h.par));
+  const advised = recommendedTime(maxPar);
+  const short = s.timeLimit < advised;
   return (
     <>
     <CoursePicker value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} />
     <div className="form-grid">
-      <label>Hoyos</label>
+      <label>{t('Hoyos', 'Holes')}</label>
       <div className="row">
         <input type="range" min={minHoles} max={maxHoles} value={Math.min(s.holeCount, maxHoles)} disabled={disabled} onChange={(e) => onChange({ holeCount: Number(e.target.value) })} />
         <span className="num big">{Math.min(s.holeCount, maxHoles)}</span>
       </div>
 
-      <label>Orden</label>
+      <label>{t('Orden', 'Order')}</label>
       <Segmented
         value={s.order}
         disabled={disabled}
         options={[
-          { value: 'seq', label: 'En orden' },
-          { value: 'random', label: 'Aleatorio' },
+          { value: 'seq', label: t('En orden', 'In order') },
+          { value: 'random', label: t('Aleatorio', 'Random') },
         ]}
         onChange={(order) => onChange({ order })}
       />
 
-      <label>Tiempo por hoyo</label>
+      <label>{t('Tiempo por hoyo', 'Time per hole')}</label>
+      <div>
       <div className="row">
         <input type="range" min={30} max={300} step={15} value={s.timeLimit} disabled={disabled} onChange={(e) => onChange({ timeLimit: Number(e.target.value) })} />
-        <span className="num">{Math.floor(s.timeLimit / 60)}:{String(s.timeLimit % 60).padStart(2, '0')}</span>
+        <span className="num">{fmtTime(s.timeLimit * 1000)}</span>
+      </div>
+      {short && (
+        <div className="time-warning" role="status">
+          <Icon name="warn" size={18} />
+          <p>
+            {t(
+              `Puede quedar corto: este mapa tiene hoyos de par ${maxPar}. Recomendado: ${fmtTime(advised * 1000)}.`,
+              `This may be tight: this map has par ${maxPar} holes. Recommended: ${fmtTime(advised * 1000)}.`,
+            )}
+          </p>
+          {!disabled && (
+            <button type="button" className="btn small" onClick={() => onChange({ timeLimit: advised })}>
+              {t('Usar', 'Use')} {fmtTime(advised * 1000)}
+            </button>
+          )}
+        </div>
+      )}
       </div>
 
-      <label>Choque entre pelotas</label>
+      <label>{t('Choque entre pelotas', 'Ball collisions')}</label>
       <Segmented
         value={s.collisions ? 'on' : 'off'}
         disabled={disabled}
         options={[
-          { value: 'on', label: 'Sí' },
-          { value: 'off', label: 'No' },
+          { value: 'on', label: t('Sí', 'On') },
+          { value: 'off', label: t('No', 'Off') },
         ]}
         onChange={(v) => onChange({ collisions: v === 'on' })}
       />
 
-      <label>Máx. jugadores</label>
+      <label>{t('Máx. jugadores', 'Max. players')}</label>
       <div className="row">
         <input type="range" min={2} max={RULES.maxPlayers} value={s.maxPlayers} disabled={disabled} onChange={(e) => onChange({ maxPlayers: Number(e.target.value) })} />
         <span className="num">{s.maxPlayers}</span>
@@ -245,19 +270,19 @@ export function CreateRoom() {
     <div className="screen form-screen">
       <div className="panel form-card">
         <div className="form-head">
-          <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null })} aria-label="Volver">
+          <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null })} aria-label={t('Volver', 'Back')}>
             ←
           </button>
-          <h2>Crear sala</h2>
+          <h2>{t('Crear sala', 'Create room')}</h2>
         </div>
         <SettingsFields s={settings} onChange={(p) => setSettings((s) => ({ ...s, ...p }))} />
         <div className="form-grid">
-          <label>Contraseña (opcional)</label>
-          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Sin contraseña" maxLength={32} autoComplete="off" />
+          <label>{t('Contraseña (opcional)', 'Password (optional)')}</label>
+          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('Sin contraseña', 'No password')} maxLength={32} autoComplete="off" />
         </div>
         {error && <div className="error">{error}</div>}
         <button className="btn primary big wide" onClick={() => createRoom(settings, password)}>
-          Crear y entrar
+          {t('Crear y entrar', 'Create and enter')}
         </button>
       </div>
       <ConnectingOverlay />
@@ -276,14 +301,14 @@ export function JoinRoom() {
     <div className="screen form-screen">
       <div className="panel form-card narrow">
         <div className="form-head">
-          <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null, invite: null })} aria-label="Volver">
+          <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null, invite: null })} aria-label={t('Volver', 'Back')}>
             ←
           </button>
-          <h2>Unirse a una sala</h2>
+          <h2>{t('Unirse a una sala', 'Join a room')}</h2>
         </div>
         {invite && (
           <p className="invite-note">
-            <BallIcon id={ball} size={22} /> Te invitaron a <b>{invite.code}</b>. Elegí tu nombre y entrá.
+            <BallIcon id={ball} size={22} /> {t('Te invitaron a', 'You were invited to')} <b>{invite.code}</b>. {t('Elegí tu nombre y entrá.', 'Pick your name and enter.')}
           </p>
         )}
         <form
@@ -296,17 +321,17 @@ export function JoinRoom() {
         >
           {invite && (
             <>
-              <label>Tu nombre</label>
+              <label>{t('Tu nombre', 'Your name')}</label>
               <NameInline />
             </>
           )}
-          <label>Código</label>
+          <label>{t('Código', 'Code')}</label>
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="GOLF-XXXXX" maxLength={14} autoFocus={!invite} spellCheck={false} className="code-input" />
-          <label>Contraseña</label>
-          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Si la sala tiene" maxLength={32} autoComplete="off" />
+          <label>{t('Contraseña', 'Password')}</label>
+          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('Si la sala tiene', 'If the room has one')} maxLength={32} autoComplete="off" />
           <span />
           <button className="btn primary big" type="submit">
-            Entrar
+            {t('Entrar', 'Enter')}
           </button>
         </form>
         {error && <div className="error">{error}</div>}
@@ -319,5 +344,5 @@ export function JoinRoom() {
 function NameInline() {
   const name = useApp((s) => s.profile.name);
   const setProfile = useApp((s) => s.setProfile);
-  return <input value={name} maxLength={16} placeholder="Tu nombre" onChange={(e) => setProfile({ name: e.target.value })} autoFocus />;
+  return <input value={name} maxLength={16} placeholder={t('Tu nombre', 'Your name')} onChange={(e) => setProfile({ name: e.target.value })} autoFocus />;
 }

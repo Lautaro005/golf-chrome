@@ -1,8 +1,8 @@
 # Créditos de los assets
 
-Todos los modelos y texturas de esta carpeta vienen de [Poly Haven](https://polyhaven.com) y son **CC0** (dominio público): se pueden usar, modificar y redistribuir sin pedir permiso ni citar, pero igual los listamos.
+Todos los modelos y texturas de esta carpeta vienen de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) y son **CC0** (dominio público): se pueden usar, modificar y redistribuir sin pedir permiso ni citar, pero igual los listamos.
 
-Se procesaron para la web con [glTF Transform](https://gltf-transform.dev) y [sharp](https://sharp.pixelplumbing.com): mallas simplificadas, texturas a 512 px en WebP y las máscaras de alfa unidas al color.
+Se procesaron para la web con [glTF Transform](https://gltf-transform.dev) y [sharp](https://sharp.pixelplumbing.com): mallas simplificadas, texturas en WebP (512 a 1024 px) y las máscaras de alfa unidas al color.
 
 ## Modelos (`models/*.glb`)
 
@@ -16,20 +16,54 @@ Se procesaron para la web con [glTF Transform](https://gltf-transform.dev) y [sh
 | `namaqualand_boulder_02.glb` | [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) | Desierto: rocas |
 | `namaqualand_boulder_05.glb` | [Namaqualand Boulder 05](https://polyhaven.com/a/namaqualand_boulder_05) | Desierto: rocas chicas |
 
-## Texturas (`textures/*.webp`, `_nor` = mapa de normales)
+## Superficies (`surfaces/*.webp`, `_n` = relieve y rugosidad)
 
 | Archivo | Original | Dónde se usa |
 | --- | --- | --- |
-| `rock_face` | [Rock Face](https://polyhaven.com/a/rock_face) | Valle: acantilados e islas |
-| `mossy_rock` | [Mossy Rock](https://polyhaven.com/a/mossy_rock) | Bosque: mesetas |
-| `mossy_stone_wall` | [Mossy Stone Wall](https://polyhaven.com/a/mossy_stone_wall) | Bosque: paredes |
-| `forest_leaves_02` | [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02) | Bosque: suelo |
-| `bark_brown_02` | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Troncos de árboles de hojas y barandas del bosque |
-| `pine_bark` | [Pine Bark](https://polyhaven.com/a/pine_bark) | Troncos de pinos |
-| `red_sandstone_wall` | [Red Sandstone Wall](https://polyhaven.com/a/red_sandstone_wall) | Desierto: mesetas y farallones |
-| `sandstone_blocks_05` | [Sandstone Blocks 05](https://polyhaven.com/a/sandstone_blocks_05) | Desierto: paredes |
-| `aerial_sand` | [Aerial Sand](https://polyhaven.com/a/aerial_sand) | Desierto: dunas |
-| `sand_01` | [Sand 01](https://polyhaven.com/a/sand_01) | Textura de respaldo |
-| `leaves_card` | Hojas de [Shrub 03](https://polyhaven.com/a/shrub_03) | Copas de árboles y arbustos |
+| `turf` | [Grass005](https://ambientcg.com/view?id=Grass005) | Pasto de la cancha |
+| `meadow` | [Grass007](https://ambientcg.com/view?id=Grass007) | Pasto del terreno (Valle y Bosque) |
+| `snow` | [Snow006](https://ambientcg.com/view?id=Snow006) | Nieve |
+| `ice` | [Ice003](https://ambientcg.com/view?id=Ice003) | Hielo |
+| `plates` | [MetalPlates015A](https://ambientcg.com/view?id=MetalPlates015A) | Órbita: pisos y paredes |
+| `bunkerSand` | [coast_sand_01](https://polyhaven.com/a/coast_sand_01) | Arena de los bunkers |
+| `planks` | [wood_planks](https://polyhaven.com/a/wood_planks) | Barandas y puentes de madera |
+| `greyPlanks` | [brown_planks_03](https://polyhaven.com/a/brown_planks_03) | Madera gastada |
+| `stoneWall` | [japanese_stone_wall](https://polyhaven.com/a/japanese_stone_wall) | Paredes de piedra |
+| `cliff` | [rock_face_03](https://polyhaven.com/a/rock_face_03) | Acantilados del Valle |
+| `redCliff` | [cliff_side](https://polyhaven.com/a/cliff_side) | Mesetas del Desierto |
+| `greyCliff` | [rock_boulder_dry](https://polyhaven.com/a/rock_boulder_dry) | Roca gris y montañas |
+| `pebbles` | [ganges_river_pebbles](https://polyhaven.com/a/ganges_river_pebbles) | Orillas y fondo del agua |
+| `bluePlate` | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Órbita: metal azul |
+| `mossyRock` | [mossy_rock](https://polyhaven.com/a/mossy_rock) | Bosque: mesetas |
+| `mossyWall` | [mossy_stone_wall](https://polyhaven.com/a/mossy_stone_wall) | Bosque: paredes |
+| `forestFloor` | [forest_leaves_02](https://polyhaven.com/a/forest_leaves_02) | Bosque: suelo |
+| `bark` | [bark_brown_02](https://polyhaven.com/a/bark_brown_02) | Troncos y barandas de tronco |
+| `sandstone` | [sandstone_blocks_05](https://polyhaven.com/a/sandstone_blocks_05) | Desierto: paredes |
+| `dunes` | [aerial_sand](https://polyhaven.com/a/aerial_sand) | Desierto: dunas |
+| `moon` | [moon_01](https://polyhaven.com/a/moon_01) | Órbita: asteroides |
 
-Los pinos, saguaros, biznagas y arbustos se arman por código (`src/render/scenery/flora.ts`) con estas cortezas y hojas; las ramitas de pino y la piel de los cactus se dibujan en un canvas.
+## Cielos (`sky/*.webp`)
+
+HDRI de Poly Haven convertidos a imagen común.
+
+| Archivo | Original |
+| --- | --- |
+| `valle` | [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) |
+| `bosque` | [kloofendal_38d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) |
+| `desierto` | [rustig_koppie_puresky](https://polyhaven.com/a/rustig_koppie_puresky) |
+| `cumbres` | [qwantani_puresky](https://polyhaven.com/a/qwantani_puresky) |
+
+## Plantas (`plants/*.webp`)
+
+Fotos de frente de los modelos de Poly Haven (color + transparencia), para dibujarlos como tarjetas.
+
+| Archivo | Original | Dónde se usa |
+| --- | --- | --- |
+| `fir, fir2` | [fir_sapling_medium](https://polyhaven.com/a/fir_sapling_medium) | Pinos (con nieve en Cumbres) |
+| `jac` | [jacaranda_tree](https://polyhaven.com/a/jacaranda_tree) | Árboles de hojas |
+| `oak` | [tree_small_02](https://polyhaven.com/a/tree_small_02) | Árboles de hojas |
+| `bush` | [searsia_lucida](https://polyhaven.com/a/searsia_lucida) | Arbustos |
+| `bush2` | [searsia_burchellii](https://polyhaven.com/a/searsia_burchellii) | Arbustos |
+| `meadow` | [grass_medium_01](https://polyhaven.com/a/grass_medium_01), [dandelion_01](https://polyhaven.com/a/dandelion_01), [celandine_01](https://polyhaven.com/a/celandine_01), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [periwinkle_plant](https://polyhaven.com/a/periwinkle_plant), [flower_gazania](https://polyhaven.com/a/flower_gazania), [weed_plant_02](https://polyhaven.com/a/weed_plant_02), [shrub_04](https://polyhaven.com/a/shrub_04), [shrub_sorrel_01](https://polyhaven.com/a/shrub_sorrel_01), [wild_rooibos_bush](https://polyhaven.com/a/wild_rooibos_bush) | Matas de pasto, flores y yuyos |
+
+Los hongos, saguaros, biznagas, montañas, asteroides y el agua se generan por código.

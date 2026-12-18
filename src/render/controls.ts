@@ -7,26 +7,21 @@
 //          más fuerte. Mover a los costados ajusta la puntería fina. Soltar = tirar.
 //  - swing: mantener click, tirar el mouse hacia atrás (abajo) y empujarlo hacia adelante
 //          (arriba): la potencia sale de la VELOCIDAD del empuje (como el juego clásico).
-//  - Espacio (siempre disponible): mantener para cargar un medidor que sube y baja; soltar = tirar.
+//  - Espacio (siempre disponible): mantener apretado y manejar la potencia con W (sube) y S (baja);
+//          soltar = tirar (con la potencia en 0 no pasa nada).
 //  - Táctil: un dedo = arrastre (como drag); dos dedos = girar/inclinar la cámara y pellizcar = zoom.
 
 import { useEffect } from 'react';
 import { play } from '../audio/sfx';
 import type { ClientController } from '../game/match/ClientController';
 import { useApp } from '../state/store';
-import { aimDir, cancelAim, view } from './viewState';
+import { aimDir, cancelAim, startKeyAim, view } from './viewState';
 
 const MIN_POWER = 0.03;
 /** Fracción de la altura de pantalla que equivale a potencia máxima al arrastrar. */
 const DRAG_RANGE = 0.32;
 /** Velocidad de empuje (en alturas de pantalla por segundo) que da potencia máxima en swing. */
 const SWING_FULL_SPEED = 2.6;
-const METER_PERIOD = 1.7;
-
-export function meterPower(now: number): number {
-  const t = ((now - view.aim.keyStart) / 1000 / METER_PERIOD) % 1;
-  return t < 0.5 ? t * 2 : 2 - t * 2;
-}
 
 export function shoot(client: ClientController, power: number) {
   const p = Math.min(1, Math.max(0, power));
@@ -223,9 +218,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
         case 'Space':
           e.preventDefault();
           if (view.canShoot && !view.aim.charging && !view.overview) {
-            view.aim.charging = true;
-            view.aim.source = 'key';
-            view.aim.keyStart = performance.now();
+            startKeyAim();
           }
           break;
         case 'KeyF':
@@ -256,7 +249,7 @@ export function useGameControls(client: ClientController, el: HTMLElement | null
       const st = useApp.getState();
       if (e.code === 'Tab') st.set({ showScores: false });
       if (e.code === 'Space' && view.aim.charging && view.aim.source === 'key') {
-        shoot(client, meterPower(performance.now()));
+        shoot(client, view.aim.power);
       }
       if (e.code === 'KeyR') {
         view.resetHoldStart = 0;

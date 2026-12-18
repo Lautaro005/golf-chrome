@@ -3,17 +3,18 @@
 // En el hoyo:
 //   stick izq. = apuntar · LB/RB = ajuste fino (o cambiar a quién mirás si ya embocaste)
 //   stick der. = cámara · cruceta ▲▼ = zoom
-//   A mantener = medidor que sube y baja, soltar = tirar
+//   A mantener = cargar: stick izq. o cruceta ▲▼ suben y bajan la potencia, soltar = tirar
 //   RT = tiro analógico: la fuerza es lo que apretás, soltar = tirar
 //   B = cancelar · X mantener = volver al lugar seguro (+1) · Y = vista aérea
 //   Select mantener = puntajes · Start = menú
 // Fuera del hoyo (menús, ventanas, sala): cruceta/stick mueven el foco entre botones,
 // A = elegir, B = volver/cerrar, LB/RB = cambiar de pestaña en los controles segmentados.
 
+import { t } from '../i18n';
 import { useEffect } from 'react';
 import { useApp } from '../state/store';
-import { cancelAim, view } from './viewState';
-import { clampPitch, cycleSpectate, meterPower, shoot, zoomBy } from './controls';
+import { cancelAim, startKeyAim, view } from './viewState';
+import { clampPitch, cycleSpectate, shoot, zoomBy } from './controls';
 
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
 const DEAD = 0.18;
@@ -145,10 +146,10 @@ function back() {
 
 /** LB/RB en un control segmentado (pestañas): elige la opción vecina. */
 function cycleSegment(d: number) {
-  const seg = scope().querySelector('.segmented');
+  const seg = scope().querySelector('.tabs') ?? scope().querySelector('.segmented');
   if (!seg) return;
   const opts = [...seg.querySelectorAll<HTMLButtonElement>('button')];
-  const i = opts.findIndex((b) => b.classList.contains('on') || b.getAttribute('aria-checked') === 'true');
+  const i = opts.findIndex((b) => b.classList.contains('on') || b.getAttribute('aria-checked') === 'true' || b.getAttribute('aria-selected') === 'true');
   const next = opts[(Math.max(0, i) + d + opts.length) % opts.length];
   next?.click();
 }
@@ -170,14 +171,15 @@ export function useGamepad() {
       st.set({ padConnected: true });
       st.setInput('pad');
       document.body.classList.add('pad-nav');
-      st.toast(`🎮 Joystick conectado${e.gamepad.mapping === 'standard' ? '' : ' (mapeo no estándar: puede que algunos botones no coincidan)'}`, 'info');
+      const odd = e.gamepad.mapping === 'standard' ? '' : t(' (mapeo no estándar: puede que algunos botones no coincidan)', ' (non-standard mapping: some buttons may not match)');
+      st.toast(t('🎮 Joystick conectado', '🎮 Controller connected') + odd, 'info');
     };
     const onDisconnect = () => {
       const any = (navigator.getGamepads?.() ?? []).some((p) => p && p.connected);
       const st = useApp.getState();
       st.set({ padConnected: any });
       if (!any) {
-        st.toast('Joystick desconectado', 'bad');
+        st.toast(t('Joystick desconectado', 'Controller disconnected'), 'bad');
         if (st.input === 'pad') st.setInput('mouse');
       }
     };
@@ -237,17 +239,17 @@ export function useGamepad() {
           if (pressed(B.LB)) cycleSpectate(client, -1);
           if (pressed(B.RB)) cycleSpectate(client, 1);
         }
-        if (btn(B.UP)) zoomBy(1 - 1.1 * dt);
-        if (btn(B.DOWN)) zoomBy(1 + 1.1 * dt);
-
         const a = view.aim;
-        // A: medidor
+        const charging = a.charging && a.source === 'key';
+        if (charging) a.padDir = ly ? -ly : (btn(B.UP) ? 1 : 0) - (btn(B.DOWN) ? 1 : 0);
+        else if (btn(B.UP)) zoomBy(1 - 1.1 * dt);
+        else if (btn(B.DOWN)) zoomBy(1 + 1.1 * dt);
+
+        // A: mantener para cargar (la potencia la manejan el stick o la cruceta)
         if (pressed(B.A) && view.canShoot && !a.charging && !view.overview) {
-          a.charging = true;
-          a.source = 'key';
-          a.keyStart = now;
+          startKeyAim();
         }
-        if (released(B.A) && a.charging && a.source === 'key') shoot(client, meterPower(now));
+        if (released(B.A) && a.charging && a.source === 'key') shoot(client, a.power);
         // RT: tiro analógico
         const rt = val(B.RT);
         if (rt > TRIGGER_ON && view.canShoot && !a.charging && !view.overview) {

@@ -1,6 +1,7 @@
 // Partículas (confeti, salpicaduras, chispas) + reacción a los eventos del host:
 // sonidos posicionales y mensajes (toasts).
 
+import { strokesText, t } from '../i18n';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -174,8 +175,8 @@ export function EventEffects({ client, cup, theme }: { client: ClientController;
             if (pos) fx.splash(pos.x, Math.max(pos.y, -0.3), pos.z);
           } else play('fall', sp.gain, sp.pan);
           if (isMe) {
-            const extra = RULES.oobPenalty ? ` +${RULES.oobPenalty} golpe${RULES.oobPenalty > 1 ? 's' : ''}` : ' No suma golpe';
-            toast((e.water ? '¡Al agua!' : '¡Afuera!') + extra, 'bad');
+            const extra = RULES.oobPenalty ? ` +${strokesText(RULES.oobPenalty)}` : t(' No suma golpe', ' No penalty');
+            toast((e.water ? t('¡Al agua!', 'Splash!') : t('¡Afuera!', 'Out of bounds!')) + extra, 'bad');
           }
           break;
         case 'holed': {
@@ -184,17 +185,17 @@ export function EventEffects({ client, cup, theme }: { client: ClientController;
           const label = scoreLabel(e.strokes, e.par);
           if (isMe) {
             play('cheer', 0.8);
-            toast(`${label} · ${e.strokes} ${e.strokes === 1 ? 'golpe' : 'golpes'}`, e.strokes < e.par ? 'gold' : 'good', true);
-          } else toast(`${name} embocó: ${label}`, 'good');
+            toast(`${label} · ${strokesText(e.strokes)}`, e.strokes < e.par ? 'gold' : 'good', true);
+          } else toast(t(`${name} embocó: ${label}`, `${name} holed out: ${label}`), 'good');
           break;
         }
         case 'maxed':
-          if (isMe) toast('Llegaste al máximo de golpes', 'bad', true);
-          else toast(`${name} llegó al máximo de golpes`, 'info');
+          if (isMe) toast(t('Llegaste al máximo de golpes', 'You reached the stroke limit'), 'bad', true);
+          else toast(t(`${name} llegó al máximo de golpes`, `${name} reached the stroke limit`), 'info');
           break;
         case 'timeup':
           play('timeup', 0.9);
-          toast('¡Se acabó el tiempo!', 'bad', true);
+          toast(t('¡Se acabó el tiempo!', "Time's up!"), 'bad', true);
           break;
         default:
           break;

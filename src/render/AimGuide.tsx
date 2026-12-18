@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { PHYS } from '../game/constants';
 import { groundY, type HoleLayout } from '../game/levels/layout';
 import type { ClientController } from '../game/match/ClientController';
-import { meterPower } from './controls';
 import { view, aimDir } from './viewState';
 
 const DOTS = 8;
@@ -38,7 +37,6 @@ export function AimGuide({ client, layout }: { client: ClientController; layout:
       return;
     }
     g.visible = true;
-    if (view.aim.charging && view.aim.source === 'key') view.aim.power = meterPower(performance.now());
     const { dx, dz } = aimDir();
     g.position.set(b.x, b.y - PHYS.ballRadius + 0.03, b.z);
     g.rotation.y = Math.atan2(dx, dz);

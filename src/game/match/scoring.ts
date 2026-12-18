@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { RULES } from '../constants';
 import type { PlayerPublic, RoomState } from './protocol';
 
@@ -6,9 +7,12 @@ export function maxStrokesFor(par: number): number {
   return Math.max(RULES.maxStrokes, par + 5);
 }
 
-/** Multiplicador del tiempo por hoyo: 1 hasta par 5 y +25 % por cada golpe de par extra. */
-export function holeTimeScale(par: number): number {
-  return 1 + Math.max(0, par - 5) * 0.25;
+/**
+ * Tiempo por hoyo recomendado (s) para un mapa con hoyos de hasta `maxPar`: 1:30 hasta par 5 y
+ * +25 % por cada golpe de par extra. La sala sólo lo usa para avisar: se juega con el tiempo elegido.
+ */
+export function recommendedTime(maxPar: number): number {
+  return Math.round((RULES.defaultTimeLimit * (1 + Math.max(0, maxPar - 5) * 0.25)) / 15) * 15;
 }
 
 /** Puntaje si se acabó el tiempo sin embocar: golpes + 2 (mínimo par + 2, máximo el tope del hoyo). */
@@ -22,14 +26,14 @@ export function missedScore(par: number): number {
 }
 
 export function scoreLabel(strokes: number, par: number): string {
-  if (strokes === 1) return '¡Hoyo en uno!';
+  if (strokes === 1) return t('¡Hoyo en uno!', 'Hole in one!');
   const d = strokes - par;
-  if (d <= -3) return 'Albatros';
-  if (d === -2) return 'Águila';
+  if (d <= -3) return t('Albatros', 'Albatross');
+  if (d === -2) return t('Águila', 'Eagle');
   if (d === -1) return 'Birdie';
   if (d === 0) return 'Par';
   if (d === 1) return 'Bogey';
-  if (d === 2) return 'Doble bogey';
+  if (d === 2) return t('Doble bogey', 'Double bogey');
   if (d === 3) return 'Triple bogey';
   return `+${d}`;
 }

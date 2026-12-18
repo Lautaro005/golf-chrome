@@ -1,7 +1,7 @@
-// Ajustes y "Cómo jugar".
+// "Cómo jugar" y Changelog (los ajustes están en Settings.tsx).
 
 import { useState } from 'react';
-import { setVolume } from '../audio/sfx';
+import { t } from '../i18n';
 import { useApp, type InputKind } from '../state/store';
 import { startTutorial } from './actions';
 import { Icon } from './icons';
@@ -9,119 +9,94 @@ import { RichText } from './Tutorial';
 import { fmtDate, releases } from './changelog';
 import { Modal, Segmented } from './common';
 
-export function SettingsModal() {
-  const prefs = useApp((s) => s.prefs);
-  const setPrefs = useApp((s) => s.setPrefs);
-  const close = () => useApp.getState().set({ settingsOpen: false });
-  return (
-    <Modal title="Ajustes" onClose={close}>
-      <div className="form-grid">
-        <label>Volumen</label>
-        <div className="row">
-          <input
-            type="range" min={0} max={1} step={0.05} value={prefs.volume}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setPrefs({ volume: v });
-              setVolume(v);
-            }}
-          />
-          <span className="num">{Math.round(prefs.volume * 100)}%</span>
-        </div>
-
-        <label>Modo de tiro</label>
-        <div>
-          <Segmented
-            value={prefs.controlMode}
-            options={[
-              { value: 'drag', label: 'Arrastrar' },
-              { value: 'swing', label: 'Swing' },
-            ]}
-            onChange={(v) => setPrefs({ controlMode: v })}
-          />
-          <p className="hint">
-            {prefs.controlMode === 'drag'
-              ? 'Mantené click y arrastrá hacia atrás: la distancia define la fuerza. Soltá para tirar.'
-              : 'Mantené click, llevá el mouse hacia atrás y empujalo hacia adelante: la velocidad del empuje define la fuerza.'}
-          </p>
-        </div>
-
-        <label>Sensibilidad de cámara</label>
-        <div className="row">
-          <input type="range" min={0.3} max={2.5} step={0.1} value={prefs.sensitivity} onChange={(e) => setPrefs({ sensitivity: Number(e.target.value) })} />
-          <span className="num">{prefs.sensitivity.toFixed(1)}×</span>
-        </div>
-
-        <label>Calidad gráfica</label>
-        <div>
-          <Segmented
-            value={prefs.quality}
-            options={[
-              { value: 'high', label: 'Alta' },
-              { value: 'low', label: 'Liviana' },
-            ]}
-            onChange={(v) => setPrefs({ quality: v })}
-          />
-          <p className="hint">Liviana desactiva sombras, reflejos y brillo (bloom). Ideal para notebooks sin placa de video.</p>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 type HelpTab = 'controles' | 'reglas' | 'obstaculos';
 
-const CONTROLS: Record<InputKind, [string, string][]> = {
-  mouse: [
-    ['Tirar', '[[Click]] y arrastrar hacia atrás: más lejos = más fuerte. Soltar para tirar'],
-    ['Tirar con medidor', 'Mantener [[Espacio]] y soltar'],
-    ['Apuntar', '[[A]] [[D]] o [[←]] [[→]]'],
-    ['Girar la cámara', '[[Click derecho]] y arrastrar · [[W]] [[S]] inclinan'],
-    ['Zoom', '[[Rueda]]'],
-    ['Vista aérea', '[[F]]'],
-    ['Volver al lugar seguro (+1)', 'Mantener [[R]]'],
-    ['Puntajes', 'Mantener [[Tab]]'],
-    ['Cambiar a quién mirás', '[[Q]] [[E]]'],
-    ['Menú', '[[Esc]]'],
-  ],
-  touch: [
-    ['Tirar', '**Un dedo**: arrastrar hacia atrás y soltar'],
-    ['Cancelar el tiro', 'Volver el dedo al punto de partida'],
-    ['Girar la cámara', '**Dos dedos** o los botones [[⟲]] [[⟳]]'],
-    ['Zoom', 'Pellizcar con dos dedos'],
-    ['Vista aérea', '[[👁]]'],
-    ['Volver al lugar seguro (+1)', 'Mantener [[↺]]'],
-    ['Puntajes', 'Mantener [[▤]]'],
-    ['Cambiar a quién mirás', '[[‹]] [[›]]'],
-    ['Menú', '[[☰]]'],
-  ],
-  pad: [
-    ['Tirar con medidor', 'Mantener [[A]] y soltar'],
-    ['Tirar con gatillo', '[[RT]]: la fuerza es lo que apretás. Soltá para tirar'],
-    ['Cancelar el tiro', '[[B]]'],
-    ['Apuntar', '**Stick izquierdo** · [[LB]] [[RB]] para el ajuste fino'],
-    ['Cámara', '**Stick derecho** · [[▲]] [[▼]] zoom'],
-    ['Vista aérea', '[[Y]]'],
-    ['Volver al lugar seguro (+1)', 'Mantener [[X]]'],
-    ['Puntajes', 'Mantener [[Select]]'],
-    ['Cambiar a quién mirás', '[[LB]] [[RB]]'],
-    ['Menú', '[[Start]]'],
-    ['En los menús', 'Cruceta o stick para moverte, [[A]] elegir, [[B]] volver'],
-  ],
-};
+function controls(device: InputKind): [string, string][] {
+  const shoot = t('Tirar', 'Shoot');
+  const aim = t('Apuntar', 'Aim');
+  const cancel = t('Cancelar el tiro', 'Cancel the shot');
+  const top = t('Vista aérea', 'Top view');
+  const safe = t('Volver al lugar seguro (+1)', 'Back to the last safe spot (+1)');
+  const scores = t('Puntajes', 'Scores');
+  const watch = t('Cambiar a quién mirás', 'Change who you watch');
+  const menu = t('Menú', 'Menu');
+  const hold = t('Mantener', 'Hold');
+  switch (device) {
+    case 'mouse':
+      return [
+        [shoot, t('[[Click]] y arrastrar hacia atrás: más lejos = más fuerte. Soltar para tirar', '[[Click]] and drag back: further = harder. Release to shoot')],
+        [t('Tirar con el teclado', 'Shoot with the keyboard'), t('Mantener [[Espacio]]: [[W]] sube la fuerza y [[S]] la baja. Soltar [[Espacio]] para tirar', 'Hold [[Space]]: [[W]] raises the power and [[S]] lowers it. Release [[Space]] to shoot')],
+        [cancel, t('Dejar la fuerza en 0 y soltar', 'Leave the power at 0 and release')],
+        [aim, t('[[A]] [[D]] o [[←]] [[→]]', '[[A]] [[D]] or [[←]] [[→]]')],
+        [t('Girar la cámara', 'Turn the camera'), t('[[Click derecho]] y arrastrar · [[W]] [[S]] inclinan', '[[Right click]] and drag · [[W]] [[S]] tilt')],
+        [t('Zoom', 'Zoom'), t('[[Rueda]]', '[[Wheel]]')],
+        [top, '[[F]]'],
+        [safe, `${hold} [[R]]`],
+        [scores, `${hold} [[Tab]]`],
+        [watch, '[[Q]] [[E]]'],
+        [menu, '[[Esc]]'],
+      ];
+    case 'touch':
+      return [
+        [shoot, t('**Un dedo**: arrastrar hacia atrás y soltar', '**One finger**: drag back and release')],
+        [cancel, t('Volver el dedo al punto de partida', 'Move your finger back to where it started')],
+        [t('Girar la cámara', 'Turn the camera'), t('**Dos dedos** o los botones [[⟲]] [[⟳]]', '**Two fingers** or the buttons [[⟲]] [[⟳]]')],
+        ['Zoom', t('Pellizcar con dos dedos', 'Pinch with two fingers')],
+        [top, '[[👁]]'],
+        [safe, `${hold} [[↺]]`],
+        [scores, `${hold} [[▤]]`],
+        [watch, '[[‹]] [[›]]'],
+        [menu, '[[☰]]'],
+      ];
+    case 'pad':
+      return [
+        [shoot, t('Mantener [[A]]: el **stick izquierdo** o [[▲]] [[▼]] suben y bajan la fuerza. Soltar [[A]] para tirar', 'Hold [[A]]: the **left stick** or [[▲]] [[▼]] raise and lower the power. Release [[A]] to shoot')],
+        [t('Tirar con el gatillo', 'Shoot with the trigger'), t('[[RT]]: la fuerza es lo que apretás. Soltá para tirar', '[[RT]]: the power is how hard you press. Release to shoot')],
+        [cancel, '[[B]]'],
+        [aim, t('**Stick izquierdo** · [[LB]] [[RB]] para el ajuste fino', '**Left stick** · [[LB]] [[RB]] for fine aim')],
+        [t('Cámara', 'Camera'), t('**Stick derecho** · [[▲]] [[▼]] zoom', '**Right stick** · [[▲]] [[▼]] zoom')],
+        [top, '[[Y]]'],
+        [safe, `${hold} [[X]]`],
+        [scores, `${hold} [[Select]]`],
+        [watch, '[[LB]] [[RB]]'],
+        [menu, '[[Start]]'],
+        [t('En los menús', 'In the menus'), t('Cruceta o stick para moverte, [[A]] elegir, [[B]] volver', 'D-pad or stick to move, [[A]] select, [[B]] back')],
+      ];
+  }
+}
 
-const OBSTACLES: [string, string, string][] = [
-  ['sand', 'Arena', 'Frena muchísimo: pegale fuerte.'],
-  ['ice', 'Hielo', 'Casi no frena: tirá suave.'],
-  ['water', 'Agua y vacío', 'Volvés al último lugar seguro, sin golpe de castigo.'],
-  ['ramp', 'Rampas', 'Para subir hace falta fuerza; si no, la pelota vuelve.'],
-  ['boost', 'Flechas', 'Aceleran la pelota hacia donde apuntan.'],
-  ['jump', 'Trampolín', 'Hace saltar la pelota sobre huecos y paredes.'],
-  ['portal', 'Portales', 'Entrás por uno y salís por su pareja.'],
-  ['bumper', 'Hongos y cactus', 'Rebotan fuerte para cualquier lado.'],
-  ['spinner', 'Molinetes', 'Giran sin parar: esperá el hueco.'],
-  ['slider', 'Bloques móviles', 'Van y vienen: medí el tiempo.'],
-  ['wind', 'Viento y cintas', 'Empujan la pelota mientras está encima.'],
+const obstacles = (): [string, string, string][] => [
+  ['sand', t('Arena', 'Sand'), t('Frena muchísimo: pegale fuerte.', 'Slows you down a lot: hit it hard.')],
+  ['ice', t('Hielo', 'Ice'), t('Casi no frena: tirá suave.', 'Barely slows you down: shoot softly.')],
+  ['water', t('Agua y vacío', 'Water and void'), t('Volvés al último lugar seguro, sin golpe de castigo.', 'You go back to the last safe spot, with no penalty.')],
+  ['ramp', t('Rampas', 'Ramps'), t('Para subir hace falta fuerza; si no, la pelota vuelve.', 'You need power to climb, or the ball rolls back.')],
+  ['boost', t('Flechas', 'Arrows'), t('Aceleran la pelota hacia donde apuntan.', 'They speed up the ball in their direction.')],
+  ['jump', t('Trampolín', 'Trampoline'), t('Hace saltar la pelota sobre huecos y paredes.', 'Makes the ball jump over gaps and walls.')],
+  ['portal', t('Portales', 'Portals'), t('Entrás por uno y salís por su pareja.', 'Go in through one and out through its pair.')],
+  ['bumper', t('Hongos y cactus', 'Mushrooms and cacti'), t('Rebotan fuerte para cualquier lado.', 'They bounce hard in any direction.')],
+  ['spinner', t('Molinetes', 'Windmills'), t('Giran sin parar: esperá el hueco.', 'They never stop spinning: wait for the gap.')],
+  ['slider', t('Bloques móviles', 'Moving blocks'), t('Van y vienen: medí el tiempo.', 'They slide back and forth: time it right.')],
+  ['wind', t('Viento y cintas', 'Wind and belts'), t('Empujan la pelota mientras está encima.', 'They push the ball while it is on them.')],
+];
+
+const rules = (): [string, string][] => [
+  [
+    t('Todos juegan el hoyo al mismo tiempo.', 'Everyone plays the hole at the same time.'),
+    t('Embocá con la menor cantidad de golpes antes de que se acabe el reloj (el tiempo lo elige el anfitrión).', 'Sink the ball in as few strokes as you can before time runs out (the host picks the time).'),
+  ],
+  [
+    t('Máximo 12 golpes por hoyo', 'Up to 12 strokes per hole'),
+    t('(un poco más en los hoyos de par alto). Si se acaba el tiempo sin embocar: tus golpes + 2, como mínimo par + 2.', '(a few more on high par holes). If time runs out before you finish: your strokes + 2, at least par + 2.'),
+  ],
+  [
+    t('Caer al agua o al vacío no suma golpes de castigo:', 'Falling into water or the void has no penalty:'),
+    t('la pelota vuelve al último lugar donde estaba quieta. Volver a mano con R suma +1.', 'the ball goes back to the last place it stood still. Going back by hand with R adds +1.'),
+  ],
+  [
+    t('Cuando embocás pasás a espectador', 'Once you finish you become a spectator'),
+    t('y mirás a los que siguen jugando. El hoyo termina cuando embocan todos o se acaba el tiempo.', 'and watch the others play. The hole ends when everyone finishes or time runs out.'),
+  ],
+  [t('Gana quien tenga menos golpes', 'The fewest strokes wins'), t('al final del recorrido.', 'at the end of the course.')],
 ];
 
 export function HelpModal() {
@@ -131,7 +106,7 @@ export function HelpModal() {
   const [tab, setTab] = useState<HelpTab>('controles');
   const [device, setDevice] = useState<InputKind>(input);
   return (
-    <Modal title="Cómo jugar" onClose={close} wide>
+    <Modal title={t('Cómo jugar', 'How to play')} onClose={close} wide>
       <div className="help">
         <div className="tut-hero">
           <div className="tut-hero-art" aria-hidden="true">
@@ -139,16 +114,18 @@ export function HelpModal() {
             <span className="hero-flag" />
           </div>
           <div className="tut-hero-body">
-            <h3>Aprendé jugando</h3>
+            <h3>{t('Aprendé jugando', 'Learn by playing')}</h3>
             <p>
-              Un hoyo guiado con todo lo que hay en el juego: tiros, rampas, arena, hielo, flechas, hongos, agua, trampolín,
-              portales y molinetes. Te lleva unos 5 minutos.
+              {t(
+                'Un hoyo guiado con todo lo que hay en el juego: tiros, rampas, arena, hielo, flechas, hongos, agua, trampolín, portales y molinetes. Te lleva unos 5 minutos.',
+                'A guided hole with everything in the game: shots, ramps, sand, ice, arrows, mushrooms, water, a trampoline, portals and windmills. It takes about 5 minutes.',
+              )}
             </p>
             <div className="tut-hero-actions">
               <button className="btn primary big" onClick={() => void startTutorial()} disabled={inRoom}>
-                <Icon name="play" size={18} /> Jugar tutorial
+                <Icon name="play" size={18} /> {t('Jugar tutorial', 'Play tutorial')}
               </button>
-              {inRoom && <span className="hint">Salí de la sala para jugarlo.</span>}
+              {inRoom && <span className="hint">{t('Salí de la sala para jugarlo.', 'Leave the room to play it.')}</span>}
             </div>
           </div>
         </div>
@@ -157,19 +134,19 @@ export function HelpModal() {
           <Segmented
             value={tab}
             options={[
-              { value: 'controles', label: 'Controles' },
-              { value: 'reglas', label: 'Reglas' },
-              { value: 'obstaculos', label: 'Obstáculos' },
+              { value: 'controles', label: t('Controles', 'Controls') },
+              { value: 'reglas', label: t('Reglas', 'Rules') },
+              { value: 'obstaculos', label: t('Obstáculos', 'Obstacles') },
             ]}
             onChange={setTab}
           />
           {tab === 'controles' && (
-            <div className="device-switch" role="radiogroup" aria-label="Dispositivo">
+            <div className="device-switch" role="radiogroup" aria-label={t('Dispositivo', 'Device')}>
               {(
                 [
-                  ['mouse', 'Mouse y teclado', 'mouse'],
-                  ['touch', 'Táctil', 'touch'],
-                  ['pad', 'Joystick', 'pad'],
+                  ['mouse', t('Mouse y teclado', 'Mouse and keyboard'), 'mouse'],
+                  ['touch', t('Táctil', 'Touch'), 'touch'],
+                  ['pad', t('Joystick', 'Controller'), 'pad'],
                 ] as const
               ).map(([k, label, icon]) => (
                 <button key={k} type="button" role="radio" aria-checked={device === k} className={device === k ? 'on' : ''} onClick={() => setDevice(k)} title={label}>
@@ -183,7 +160,7 @@ export function HelpModal() {
 
         {tab === 'controles' && (
           <dl className="controls-table">
-            {CONTROLS[device].map(([what, how]) => (
+            {controls(device).map(([what, how]) => (
               <div key={what}>
                 <dt>{what}</dt>
                 <dd>
@@ -196,27 +173,17 @@ export function HelpModal() {
 
         {tab === 'reglas' && (
           <ol className="rules">
-            <li>
-              <b>Todos juegan el hoyo al mismo tiempo.</b> Embocá con la menor cantidad de golpes antes de que se acabe el reloj (1:30 por defecto; los hoyos más largos tienen más tiempo).
-            </li>
-            <li>
-              <b>Máximo 12 golpes por hoyo</b> (un poco más en los hoyos de par alto). Si se acaba el tiempo sin embocar: tus golpes + 2, como mínimo par + 2.
-            </li>
-            <li>
-              <b>Caer al agua o al vacío no suma golpes de castigo:</b> la pelota vuelve al último lugar donde estaba quieta. Volver a mano con R suma +1.
-            </li>
-            <li>
-              <b>Cuando embocás pasás a espectador</b> y mirás a los que siguen jugando. El hoyo termina cuando embocan todos o se acaba el tiempo.
-            </li>
-            <li>
-              <b>Gana quien tenga menos golpes</b> al final del recorrido.
-            </li>
+            {rules().map(([head, rest]) => (
+              <li key={head}>
+                <b>{head}</b> {rest}
+              </li>
+            ))}
           </ol>
         )}
 
         {tab === 'obstaculos' && (
           <ul className="obstacles">
-            {OBSTACLES.map(([k, name, desc]) => (
+            {obstacles().map(([k, name, desc]) => (
               <li key={k}>
                 <span className={'ob-swatch ' + k} aria-hidden="true" />
                 <div>
@@ -250,6 +217,7 @@ function Inline({ text }: { text: string }) {
 
 const GROUP_CLASS: Record<string, string> = {
   agregado: 'add', cambiado: 'change', arreglado: 'fix', corregido: 'fix', quitado: 'remove', eliminado: 'remove', seguridad: 'security', obsoleto: 'remove',
+  added: 'add', changed: 'change', fixed: 'fix', removed: 'remove', security: 'security', deprecated: 'remove',
 };
 
 export function ChangelogModal({ onClose }: { onClose: () => void }) {
@@ -263,7 +231,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
             <section key={r.version} className={'release' + (current ? ' current' : '')}>
               <header>
                 <h3>{/^\d/.test(r.version) ? 'v' + r.version : r.version}</h3>
-                {current && <span className="tag me">Esta versión</span>}
+                {current && <span className="tag me">{t('Esta versión', 'This version')}</span>}
                 {r.date && <time dateTime={r.date}>{fmtDate(r.date)}</time>}
               </header>
               {r.intro.map((p, i) => (

@@ -1,4 +1,4 @@
-// Lee CHANGELOG.md (se incluye en el build como texto) y lo convierte en versiones con sus
+// Lee CHANGELOG.md (o CHANGELOG.en.md en inglés; se incluye en el build como texto) y lo convierte en versiones con sus
 // cambios para la ventana "Changelog" del menú. Formato: Keep a Changelog
 //   ## [0.1.1] - 2026-12-16   ← versión y fecha
 //   texto suelto               ← introducción
@@ -6,7 +6,9 @@
 //   - item                     ← cambio (admite **negrita**, `código` y [links](https://…))
 //     - subitem                ← con sangría: queda anidado bajo el item anterior
 
+import rawEn from '../../CHANGELOG.en.md?raw';
 import raw from '../../CHANGELOG.md?raw';
+import { getLang, t, type Lang } from '../i18n';
 
 export interface ReleaseItem {
   text: string;
@@ -50,7 +52,7 @@ export function parseChangelog(md: string): Release[] {
     const item = /^(\s*)[-*] (.+)/.exec(line);
     if (item) {
       if (!group) {
-        group = { title: 'Cambios', items: [] };
+        group = { title: t('Cambios', 'Changes'), items: [] };
         cur.groups.push(group);
       }
       const last = group.items[group.items.length - 1];
@@ -70,15 +72,16 @@ export function parseChangelog(md: string): Release[] {
   return out.filter((r) => r.groups.some((g) => g.items.length) || r.intro.length);
 }
 
-let cache: Release[] | null = null;
+const cache: Partial<Record<Lang, Release[]>> = {};
 export function releases(): Release[] {
-  return (cache ??= parseChangelog(raw));
+  const lang = getLang();
+  return (cache[lang] ??= parseChangelog(lang === 'en' ? rawEn : raw));
 }
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-/** "2026-12-16" → "16 dic 2026". */
+const MONTHS = { es: 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' '), en: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ') };
+/** "2026-12-16" → "16 dic 2026" / "16 Dec 2026". */
 export function fmtDate(iso?: string): string {
   const m = iso && /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso ?? '';
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  return `${Number(m[3])} ${MONTHS[getLang()][Number(m[2]) - 1]} ${m[1]}`;
 }

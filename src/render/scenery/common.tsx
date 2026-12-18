@@ -1,48 +1,9 @@
-// Piezas comunes de los escenarios con suelo: piso texturado, partículas flotantes y haces de luz.
+// Piezas comunes de los escenarios: partículas flotantes y haces de luz.
 
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useTex, type TexName } from '../assets';
 import { rng } from './util';
-
-/**
- * Suelo grande con textura real. `relief(x, z)` (opcional) levanta los vértices: dunas, lomas.
- * El centro (alrededor de la cancha) queda plano.
- */
-export function Ground({ tex, scale, y, center, radius = 260, color = '#ffffff', relief, segments = 96, roughness = 1 }: {
-  tex: TexName;
-  scale: number;
-  y: number;
-  center: [number, number];
-  radius?: number;
-  color?: string;
-  relief?: (x: number, z: number) => number;
-  segments?: number;
-  roughness?: number;
-}) {
-  const t = useTex(tex, 1);
-  const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(radius * 2, radius * 2, segments, segments);
-    g.rotateX(-Math.PI / 2);
-    g.translate(center[0], 0, center[1]);
-    const pos = g.getAttribute('position');
-    const uv = g.getAttribute('uv');
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      if (relief) pos.setY(i, relief(x, z));
-      uv.setXY(i, x / scale, z / scale);
-    }
-    g.computeVertexNormals();
-    return g;
-  }, [radius, segments, center, scale, relief]);
-  const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, color, roughness }),
-    [t, color, roughness],
-  );
-  return <mesh geometry={geometry} material={material} position-y={y} receiveShadow />;
-}
 
 let dotTex: THREE.CanvasTexture | null = null;
 function softDot(): THREE.CanvasTexture {

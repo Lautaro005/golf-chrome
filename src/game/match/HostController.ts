@@ -2,6 +2,7 @@
 // No usa timers propios: quien lo crea llama a tick(now) periódicamente (Session en el navegador,
 // los tests con un reloj falso). Envía todo por `emit` (red + cliente local del host).
 
+import { t } from '../../i18n';
 import { NET, PHYS, RULES } from '../constants';
 import { isBallStyle, DEFAULT_BALL } from '../balls';
 import { COURSES, getCourse } from '../levels/courses';
@@ -16,7 +17,7 @@ import {
   type Channel, type GameEvent, type HelloMsg, type Phase, type PlayerHole, type PlayerPublic,
   type ProfileMsg, type RoomSettings, type RoomState, type Snap, type SwingMsg,
 } from './protocol';
-import { holeTimeScale, maxStrokesFor, missedScore, timeoutScore } from './scoring';
+import { maxStrokesFor, missedScore, timeoutScore } from './scoring';
 
 export type Emit = (channel: Channel, data: unknown, to?: string) => void;
 
@@ -43,7 +44,7 @@ export function sanitizeName(raw: unknown): string {
   const s = typeof raw === 'string' ? raw : '';
   // eslint-disable-next-line no-control-regex
   const clean = s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16);
-  return clean || 'Jugador';
+  return clean || t('Jugador', 'Player');
 }
 
 export class HostController {
@@ -322,13 +323,9 @@ export class HostController {
     this.dirty = true;
   }
 
-  /**
-   * Tiempo del hoyo actual: el de la sala para par 3 o menos y +20 % por cada golpe de par extra
-   * (los hoyos largos de par 6-8 necesitan más tiempo para tirar con calma).
-   */
+  /** Tiempo de cada hoyo: exactamente el que eligió el anfitrión en la sala. */
   holeTimeMs(): number {
-    const par = this.pars[this.holeIdx] ?? 3;
-    return Math.round(this.settings.timeLimit * holeTimeScale(par)) * 1000;
+    return this.settings.timeLimit * 1000;
   }
 
   private checkHoleEnd() {

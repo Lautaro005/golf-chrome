@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../net/session';
+import { t } from '../i18n';
 import { cancelAim, view } from '../render/viewState';
 import { useApp } from '../state/store';
 import { Icon } from './icons';
@@ -25,9 +26,9 @@ export function TouchControls({ session }: { session: Session }) {
   const [overview, setOverview] = useState(view.overview);
 
   useEffect(() => {
-    const t = setInterval(() => setOverview(view.overview), 250);
+    const id = setInterval(() => setOverview(view.overview), 250);
     return () => {
-      clearInterval(t);
+      clearInterval(id);
       view.keys.delete('ArrowLeft');
       view.keys.delete('ArrowRight');
       if (timer.current) clearTimeout(timer.current);
@@ -52,17 +53,17 @@ export function TouchControls({ session }: { session: Session }) {
   return (
     <div className="touch-controls" onContextMenu={(e) => e.preventDefault()}>
       <div className="tc-row">
-        <button className="tc-btn" aria-label="Girar a la izquierda" {...holdKey('ArrowLeft')}>
+        <button className="tc-btn" aria-label={t('Girar a la izquierda', 'Turn left')} {...holdKey('ArrowLeft')}>
           <Icon name="rotL" size={24} />
         </button>
-        <button className="tc-btn" aria-label="Girar a la derecha" {...holdKey('ArrowRight')}>
+        <button className="tc-btn" aria-label={t('Girar a la derecha', 'Turn right')} {...holdKey('ArrowRight')}>
           <Icon name="rotR" size={24} />
         </button>
       </div>
       <div className="tc-row">
         <button
           className={'tc-btn' + (overview ? ' on' : '')}
-          aria-label="Vista aérea"
+          aria-label={t('Vista aérea', 'Top view')}
           aria-pressed={overview}
           onClick={() => {
             view.overview = !view.overview;
@@ -75,7 +76,7 @@ export function TouchControls({ session }: { session: Session }) {
         >
           <Icon name="eye" size={24} />
         </button>
-        <button className="tc-btn" aria-label="Volver al lugar seguro (mantener, +1 golpe)" onPointerDown={resetDown} onPointerUp={resetUp} onPointerCancel={resetUp} onPointerLeave={resetUp}>
+        <button className="tc-btn" aria-label={t('Volver al lugar seguro (mantener, +1 golpe)', 'Back to the last safe spot (hold, +1 stroke)')} onPointerDown={resetDown} onPointerUp={resetUp} onPointerCancel={resetUp} onPointerLeave={resetUp}>
           <Icon name="undo" size={24} />
         </button>
       </div>
@@ -87,14 +88,14 @@ export function TouchControls({ session }: { session: Session }) {
 export function RotateHint() {
   const [show, setShow] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setShow(false), 7000);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setShow(false), 7000);
+    return () => clearTimeout(id);
   }, []);
   if (!show) return null;
   return (
     <button className="rotate-hint" onClick={() => setShow(false)}>
       <span className="rotate-phone" aria-hidden="true" />
-      Girá el celu para ver más cancha
+      {t('Girá el celu para ver más cancha', 'Turn your phone to see more of the course')}
     </button>
   );
 }
