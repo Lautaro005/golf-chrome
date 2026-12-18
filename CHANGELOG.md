@@ -6,6 +6,29 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 
 ## [Sin publicar]
 
+## [0.1.3] - 2026-12-17
+
+### Agregado
+- **Español e inglés**: el juego detecta el idioma del navegador y arranca en ese. Se cambia en Ajustes → General, sin recargar. Están traducidos los menús, las ayudas, el tutorial, los nombres y consejos de los hoyos y este changelog.
+- **Gráficos más realistas** en todos los mapas y en el tutorial:
+  - Cielos, pasto, arena, nieve, hielo, madera, piedra y roca con texturas fotográficas con relieve (CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com), ver `src/assets/CREDITS.md`).
+  - Pasto con volumen en la cancha, matas, flores y árboles nuevos, terreno con lomas y montañas, y acantilados con relieve.
+  - Sombras suaves donde se juntan el piso y las paredes, agua con espuma en la orilla, brillo en las luces y corrección de color.
+- **Calidad Ultra** y calidad **Automática**: elige el nivel según tu equipo y baja uno si la partida va trabada. Cada nivel (Baja, Media, Alta, Ultra) prende más o menos efectos, pasto y árboles.
+- En Ajustes: resolución de 50 a 100 % y opción para ver los cuadros por segundo.
+- Aviso en la sala cuando el tiempo elegido puede quedar corto para el mapa, con un botón para usar el recomendado.
+
+### Cambiado
+- **Tiro con Espacio**: la fuerza ya no sube y baja sola. Mantené Espacio, subila con W y bajala con S, y soltá para tirar. Con el joystick es igual: A mantenido, y stick izquierdo o cruceta ▲▼.
+- La ventana de Ajustes es nueva: tres secciones (General, Gráficos y Controles), con una explicación de cada opción y lo que incluye cada calidad.
+- Los hongos ahora parecen hongos: sombrero con manchas en relieve, láminas abajo y tallo con anillo. En Órbita Neón son de neón.
+- La luz que marca el camino en el tutorial es un haz con partículas que suben.
+
+### Corregido
+- El tiempo por hoyo que elige el anfitrión se respeta siempre: en Cumbres Nevadas, 1:30 se convertía en 2:15.
+- Los hongos y postes sobre hielo o arena ya no dejan un cuadrado de otro piso abajo.
+- El número de la bandera se lee bien en Órbita Neón.
+
 ## [0.1.2] - 2026-12-16
 
 ### Agregado
@@ -75,6 +98,8 @@ Primera versión jugable.
 - 10 estilos de pelota y nombre de cada jugador sobre su pelota.
 - Menú con escenario animado, sonidos sintetizados y ajustes de calidad, sonido y control.
 
-[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.1...HEAD
+[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Lautaro005/golf-chrome/releases/tag/v0.1.0

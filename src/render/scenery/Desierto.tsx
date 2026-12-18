@@ -1,63 +1,68 @@
-// Escenario "Desierto": la cancha es una meseta de arenisca roja sobre un mar de dunas, con
-// saguaros, árboles carcaj, rocas, troncos secos, plantas rodadoras, mesetas lejanas y polvo.
+// Escenario "Desierto": la cancha es una meseta de arenisca roja entre dunas, con saguaros,
+// árboles carcaj, matas secas, rocas, plantas rodadoras, polvo y mesetas a lo lejos.
 
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HoleLayout } from '../../game/levels/layout';
-import { useTex } from '../assets';
-import { Ground, Motes } from './common';
+import { useSurfs, type Surf } from '../assets';
+import { Meadow, Trees, WindClock } from '../plants';
+import type { Quality } from '../quality';
+import { surfaceMaterial, type SurfaceOptions } from '../surface';
+import { Motes } from './common';
 import { barrelCactusGeometry, cactusTexture } from './flora';
-import { ModelScatter, Saguaros, WindClock, type Placement } from './parts';
-import { cameraFade, FreeSpace, rng, worldUv } from './util';
+import { fbm2 } from './noise';
+import { ModelScatter, Saguaros, type Placement } from './parts';
+import { Ground, meadowPlan, Terrain } from './terrain';
+import { cameraFade, rng } from './util';
 
-export function DesiertoScenery({ layout, groundY, seed, high }: { layout: HoleLayout; groundY: number; seed: number; high: boolean }) {
-  const q = high ? 1 : 0.55;
-  const center = useMemo<[number, number, number]>(() => [layout.w / 2, layout.minY, layout.d / 2], [layout]);
+export function DesiertoScenery({ layout, groundY, seed, q }: { layout: HoleLayout; groundY: number; seed: number; q: Quality }) {
+  const surfs = useSurfs(['dunes', 'redCliff', 'bunkerSand'] as const, q);
   const size = Math.max(layout.w, layout.d);
+  const shadows = q.shadowMap > 0;
+  const terrain = useMemo(() => new Terrain(layout, groundY, { flat: 6, full: 58, hills: 11, size: 40, rise: 0.5, bumps: 0.25, dunes: true }, seed), [layout, groundY, seed]);
   const plan = useMemo(() => {
     const r = rng(seed * 613 + 17);
-    const free = new FreeSpace(layout, 70);
-    const at = (pts: [number, number][], s: [number, number], extra?: (p: Placement) => void): Placement[] =>
-      pts.map(([x, z]) => {
-        const p: Placement = { x, y: groundY, z, s: s[0] + r() * (s[1] - s[0]), rot: r() * Math.PI * 2, tint: 0.85 + r() * 0.25 };
-        extra?.(p);
-        return p;
-      });
-    const saguaros = at(free.scatter(r, Math.round(34 * q), 3, 55, 5), [0.9, 1.6]);
-    const quiver = at(free.scatter(r, Math.round(12 * q), 3, 45, 6), [2.4, 3.4]);
-    const boulders = at(free.scatter(r, Math.round(22 * q), 0.5, 40, 3.5), [1, 2.6], (p) => (p.y -= 0.1));
-    const pebbles = at(free.scatter(r, Math.round(26 * q), 0.3, 18, 1.5), [0.35, 0.8]);
-    const barrels = at(free.scatter(r, Math.round(24 * q), 0.5, 26, 2), [0.35, 0.6]);
-    const logs = at(free.scatter(r, Math.round(6 * q), 2, 30, 6), [0.9, 1.3], (p) => (p.y += 0.1));
-    return { saguaros, quiver, boulders, pebbles, barrels, logs };
-  }, [layout, groundY, seed, q]);
-  // dunas: suaves cerca de la meseta y más altas lejos
-  const relief = useMemo(() => {
-    const cx = center[0];
-    const cz = center[2];
-    const flat = size * 0.75 + 8;
-    return (x: number, z: number) => {
-      const d = Math.hypot(x - cx, z - cz);
-      const k = THREE.MathUtils.smoothstep(d, flat, flat + 45);
-      const dune = Math.sin(x * 0.045 + Math.sin(z * 0.03) * 2) * 2.2 + Math.sin(z * 0.08 + x * 0.02) * 1.1 + Math.sin((x + z) * 0.017) * 3;
-      return dune * k + Math.sin(x * 0.3) * Math.sin(z * 0.27) * 0.08;
+    const k = q.scatter;
+    return {
+      saguaros: terrain.scatter(r, 34 * k, 4, 60, 6, [0.9, 1.8]),
+      quiver: terrain.scatter(r, 12 * k, 5, 48, 7, [2.4, 3.6]),
+      boulders: terrain.scatter(r, 26 * k, 1.2, 44, 3.5, [1, 3], (p) => (p.y -= 0.15)),
+      pebbles: terrain.scatter(r, 44 * k, 0.5, 22, 1.2, [0.25, 0.7]),
+      barrels: terrain.scatter(r, 26 * k, 1, 28, 2, [0.35, 0.65]),
+      logs: terrain.scatter(r, 6 * k, 3, 30, 6, [0.9, 1.3], (p) => (p.y += 0.1)),
+      bush: terrain.scatter(r, 70 * k, 1.4, 46, 2.4, [0.5, 1.5]),
     };
-  }, [center, size]);
+  }, [terrain, seed, q]);
+  const scrub = useMemo(
+    () => meadowPlan(terrain, seed + 7, 700 * q.meadow, 0.5, 36, [[29, 3, 0.4, 0.8], [30, 3, 0.4, 0.8], [31, 3, 0.4, 0.8], [1, 1.4, 0.4, 0.7], [4, 1.4, 0.4, 0.8]]),
+    [terrain, seed, q],
+  );
+  const ground = useMemo<SurfaceOptions>(
+    () => ({
+      surf: surfs.dunes, scale: 9, tint: '#c99f68', tintMix: 0.85, macro: 0.3, bump: 1.2,
+      over: { surf: surfs.redCliff, scale: 6, mode: 'top', tint: '#a8734a', tintMix: 0.7, bump: 0.7, patch: [0.6, 0.72], patchScale: 0.07 },
+    }),
+    [surfs],
+  );
+  const center = useMemo<[number, number, number]>(() => [layout.w / 2, layout.minY, layout.d / 2], [layout]);
   const motesH = useMemo<[number, number]>(() => [-3, 5], []);
   return (
     <group>
       <WindClock />
-      <Ground tex="aerialSand" scale={6} y={groundY} center={[center[0], center[2]]} radius={320} segments={140} color="#f3d2a6" relief={relief} />
-      <Mesas center={center} groundY={groundY} size={size} seed={seed} />
-      <Saguaros items={plan.saguaros} shadows={high} />
-      <ModelScatter name="quiverTree" items={plan.quiver} shadows={high} fade={[2, 6]} />
-      <ModelScatter name="boulderA" items={plan.boulders.filter((_, i) => i % 2 === 0)} shadows={high} tint="#e9c3a0" />
-      <ModelScatter name="boulderB" items={[...plan.boulders.filter((_, i) => i % 2 === 1), ...plan.pebbles]} shadows={high} tint="#e9c3a0" />
-      <ModelScatter name="deadTreeTrunk" items={plan.logs} shadows={high} tint="#e8dccb" />
-      <BarrelCacti items={plan.barrels} shadows={high} />
-      <Tumbleweeds center={center} groundY={groundY} size={size} count={high ? 4 : 2} seed={seed} />
-      <Motes center={center} spread={size * 0.8 + 10} height={motesH} count={Math.round(70 * q)} color="#ffd9a0" size={0.09} speed={2.2} seed={seed + 3} />
+      <Ground terrain={terrain} look={ground} q={q} radius={360} />
+      <Mesas center={center} groundY={groundY} size={size} seed={seed} surf={surfs.redCliff} q={q} />
+      <Saguaros items={plan.saguaros} shadows={shadows} />
+      <ModelScatter name="quiverTree" items={plan.quiver} shadows={shadows} fade={[2, 6]} />
+      <ModelScatter name="boulderA" items={plan.boulders.filter((_, i) => i % 2 === 0)} shadows={shadows} tint="#d9a67e" />
+      <ModelScatter name="boulderB" items={[...plan.boulders.filter((_, i) => i % 2 === 1), ...plan.pebbles]} shadows={shadows} tint="#d9a67e" />
+      <ModelScatter name="deadTreeTrunk" items={plan.logs} shadows={shadows} tint="#e8dccb" />
+      <Trees plant="bush2" items={plan.bush} q={q} color="#fff0cf" gain={1.2} fade={[1.2, 3]} wind={0.03} />
+      <BarrelCacti items={plan.barrels} shadows={shadows} />
+      <Meadow items={scrub} q={q} color="#e6cf9a" far={[30, 60]} wind={0.08} />
+      <Tumbleweeds center={center} groundY={groundY} size={size} count={q.scatter >= 1 ? 4 : 2} seed={seed} />
+      <Motes center={center} spread={size * 0.8 + 10} height={motesH} count={Math.round(70 * Math.min(1, q.scatter))} color="#ffd9a0" size={0.06} speed={2.2} seed={seed + 3} />
     </group>
   );
 }
@@ -70,7 +75,7 @@ function BarrelCacti({ items, shadows }: { items: Placement[]; shadows: boolean 
     const mesh = new THREE.InstancedMesh(g, m, Math.max(1, items.length));
     const M = new THREE.Matrix4();
     items.forEach((p, i) => {
-      M.compose(new THREE.Vector3(p.x, p.y - 0.1, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.rot, 0)), new THREE.Vector3(p.s, p.s * 1.1, p.s));
+      M.compose(new THREE.Vector3(p.x, p.y - 0.1, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.rot, 0)), new THREE.Vector3(p.h, p.h * 1.1, p.h));
       mesh.setMatrixAt(i, M);
     });
     mesh.count = items.length;
@@ -82,54 +87,52 @@ function BarrelCacti({ items, shadows }: { items: Placement[]; shadows: boolean 
   return <primitive ref={ref} object={built} />;
 }
 
-/** Mesetas y farallones de arenisca en el horizonte. */
-function Mesas({ center, groundY, size, seed }: { center: [number, number, number]; groundY: number; size: number; seed: number }) {
-  const t = useTex('redSandstone', 1);
+/** Mesetas de arenisca en el horizonte: paredes con estratos, talud al pie y techo plano. */
+function Mesas({ center, groundY, size, seed, surf, q }: { center: [number, number, number]; groundY: number; size: number; seed: number; surf: Surf; q: Quality }) {
   const geometry = useMemo(() => {
     const r = rng(seed * 41 + 9);
-    const parts: THREE.BufferGeometry[] = [];
-    const n = 11;
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const sides = { low: 28, medium: 44, high: 72, ultra: 110 }[q.id];
+    const rings = { low: 9, medium: 14, high: 24, ultra: 34 }[q.id];
+    const n = 12;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + r() * 0.4;
-      const d = size * 0.8 + 75 + r() * 90;
-      const rad = 10 + r() * 22;
-      const h = 14 + r() * 30;
-      const sides = 9;
-      // dos niveles (base ancha + torre) para que se lea como meseta erosionada
-      for (const [rr, hh, y0] of [[rad, h * 0.62, 0], [rad * (0.55 + r() * 0.2), h * 0.38, h * 0.62]] as const) {
-        const g = new THREE.CylinderGeometry(rr * 0.92, rr, hh, sides, 4);
-        const pos = g.getAttribute('position');
-        const jitter = Array.from({ length: sides + 1 }, () => 0.8 + r() * 0.45);
-        for (let k = 0; k < pos.count; k++) {
-          const x = pos.getX(k);
-          const z = pos.getZ(k);
-          const ang = Math.atan2(z, x);
-          const idx = Math.round(((ang + Math.PI) / (Math.PI * 2)) * sides) % sides;
-          pos.setX(k, x * jitter[idx]);
-          pos.setZ(k, z * jitter[idx]);
+      const d = size * 0.8 + 95 + r() * 130;
+      const rad = 14 + r() * 30;
+      const h = 20 + r() * 34;
+      const cx = center[0] + Math.cos(a) * d;
+      const cz = center[2] + Math.sin(a) * d;
+      const stretch = 0.7 + r() * 0.8;
+      const base = pos.length / 3;
+      for (let j = 0; j <= rings; j++) {
+        const t = j / rings;
+        // perfil: talud abierto abajo, pared casi vertical con escalones, techo
+        const wall = t < 0.3 ? 1.75 - (t / 0.3) ** 0.6 * 0.72 : t < 0.92 ? 1.03 - (t - 0.3) * 0.16 : (1 - t) / 0.08 * 0.93;
+        const y = t < 0.92 ? (t / 0.92) ** 1.25 * h : h + (t - 0.92) * 6;
+        for (let k = 0; k <= sides; k++) {
+          const b = ((k % sides) / sides) * Math.PI * 2;
+          const c = Math.cos(b);
+          const s = Math.sin(b);
+          const gully = fbm2(c * 2.6 + i * 9.1, s * 2.6 + i * 3.7, 3);
+          const strata = (fbm2(i * 5.3, y * 0.42, 2) - 0.5) * 0.14 * Math.min(1, t * 4);
+          const rr = rad * wall * (0.62 + gully * 0.76 + (t > 0.92 ? 0 : strata));
+          pos.push(cx + c * rr * stretch, groundY - 2 + y, cz + s * rr);
+          if (j < rings && k < sides) {
+            const o = base + j * (sides + 1) + k;
+            idx.push(o, o + sides + 1, o + 1, o + 1, o + sides + 1, o + sides + 2);
+          }
         }
-        g.translate(center[0] + Math.cos(a) * d, groundY + y0 + hh / 2 - 1, center[2] + Math.sin(a) * d);
-        const ng = g.toNonIndexed();
-        ng.computeVertexNormals();
-        parts.push(ng);
       }
     }
-    const merged = new THREE.BufferGeometry();
-    const total = parts.reduce((s, g) => s + g.getAttribute('position').count, 0);
-    const pos = new Float32Array(total * 3);
-    const nor = new Float32Array(total * 3);
-    let off = 0;
-    for (const g of parts) {
-      pos.set(g.getAttribute('position').array as Float32Array, off * 3);
-      nor.set(g.getAttribute('normal').array as Float32Array, off * 3);
-      off += g.getAttribute('position').count;
-    }
-    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    worldUv(merged, 9);
-    return merged;
-  }, [center, groundY, size, seed]);
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, color: '#f0b48e', roughness: 1, flatShading: true }), [t]);
+    const raw = new THREE.BufferGeometry();
+    raw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    raw.setIndex(idx);
+    const g = mergeVertices(raw, 1e-3);
+    g.computeVertexNormals();
+    return g;
+  }, [center, groundY, size, seed, q.id]);
+  const material = useMemo(() => surfaceMaterial({ surf, scale: 22, mode: 'tri', tint: '#b06a43', tintMix: 0.5, macro: 0.4, bump: 1.4, side: THREE.DoubleSide }, q), [surf, q]);
   return <mesh geometry={geometry} material={material} />;
 }
 

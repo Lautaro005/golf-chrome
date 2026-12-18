@@ -1,102 +1,67 @@
-// Escenario "Bosque": la cancha es una meseta de roca con musgo en medio de un bosque de
-// pinos y árboles de hojas, con helechos, troncos caídos, tocones, haces de sol y luciérnagas.
+// Escenario "Bosque": la cancha es una meseta de roca con musgo en medio de un bosque de pinos y
+// árboles de hojas, con helechos, troncos caídos, tocones, haces de sol y luciérnagas.
 
 import { useMemo } from 'react';
-import * as THREE from 'three';
 import type { HoleLayout } from '../../game/levels/layout';
-import { useTex } from '../assets';
-import { Ground, LightShafts, Motes } from './common';
-import { bushTemplate, windSway } from './flora';
-import { ModelScatter, TreeGrove, WindClock, type Placement } from './parts';
-import { cameraFade, FreeSpace, rng } from './util';
+import { useSurfs } from '../assets';
+import { Meadow, Trees, WindClock } from '../plants';
+import type { Quality } from '../quality';
+import type { SurfaceOptions } from '../surface';
+import { LightShafts, Motes } from './common';
+import { ModelScatter } from './parts';
+import { Ground, meadowPlan, Terrain } from './terrain';
+import { rng } from './util';
 
-const FADE_FAR: [number, number] = [3, 8];
+const FADE: [number, number] = [4, 10];
 
-export function BosqueScenery({ layout, groundY, seed, high }: { layout: HoleLayout; groundY: number; seed: number; high: boolean }) {
-  const q = high ? 1 : 0.55;
-  const center = useMemo<[number, number, number]>(() => [layout.w / 2, layout.minY, layout.d / 2], [layout]);
+export function BosqueScenery({ layout, groundY, seed, q }: { layout: HoleLayout; groundY: number; seed: number; q: Quality }) {
+  const surfs = useSurfs(['forestFloor', 'meadow'] as const, q);
+  const terrain = useMemo(() => new Terrain(layout, groundY, { flat: 3, full: 45, hills: 9, size: 34, rise: 1.5, bumps: 0.4 }, seed), [layout, groundY, seed]);
+  const shadows = q.shadowMap > 0;
   const plan = useMemo(() => {
     const r = rng(seed * 977 + 31);
-    const free = new FreeSpace(layout, 64);
-    const at = (pts: [number, number][], s: [number, number], extra?: (p: Placement) => void): Placement[] =>
-      pts.map(([x, z]) => {
-        const p: Placement = { x, y: groundY, z, s: s[0] + r() * (s[1] - s[0]), rot: r() * Math.PI * 2, tint: 0.8 + r() * 0.3 };
-        extra?.(p);
-        return p;
-      });
-    // pinos altos alrededor (la copa queda a la altura de la cancha y más arriba)
-    const pinesNear = at(free.scatter(r, Math.round(22 * q), 4.5, 12, 3.6), [1.3, 1.9]);
-    const pinesFar = at(free.scatter(r, Math.round(95 * q), 12, 62, 4.2), [1.5, 2.4]);
-    const leafy = at(free.scatter(r, Math.round(40 * q), 5, 50, 4.5), [1.5, 2.3]);
-    // al pie de la meseta
-    const bushes = at(free.scatter(r, Math.round(60 * q), 0.6, 18, 1.6), [0.8, 1.7]);
-    const ferns = at(free.scatter(r, Math.round(70 * q), 0.4, 16, 1.2), [1.1, 1.9]);
-    const rocks = at(free.scatter(r, Math.round(10 * q), 1, 22, 6), [0.22, 0.42]);
-    const stumps = at(free.scatter(r, Math.round(8 * q), 2, 20, 4), [0.9, 1.4]);
-    const logs = at(free.scatter(r, Math.round(7 * q), 3, 24, 5), [1, 1.5], (p) => (p.y += 0.12));
-    // haces de luz cerca de la cancha
-    const shafts = free.scatter(r, 6, 1, 10, 7).map(([x, z]) => ({ x, y: groundY, z, w: 2.5 + r() * 3, h: 22 + r() * 10, rot: r() * Math.PI }));
-    return { pinesNear, pinesFar, leafy, bushes, ferns, rocks, stumps, logs, shafts };
-  }, [layout, groundY, seed, q]);
-  const pines = useMemo(() => [...plan.pinesNear, ...plan.pinesFar], [plan]);
-  const motesH = useMemo<[number, number]>(() => [-2, 6], []);
+    const k = q.scatter;
+    return {
+      fir: [...terrain.scatter(r, 20 * k, 6, 14, 5, [11, 17]), ...terrain.scatter(r, 90 * k, 13, 66, 4.6, [15, 27])],
+      fir2: terrain.scatter(r, 70 * k, 9, 64, 4.8, [12, 24]),
+      oak: terrain.scatter(r, 34 * k, 7, 52, 6, [8, 15]),
+      bush: terrain.scatter(r, 70 * k, 1.4, 26, 1.8, [0.9, 2.4]),
+      ferns: terrain.scatter(r, 110 * k, 0.6, 20, 1.2, [1.1, 2]),
+      rocks: terrain.scatter(r, 13 * k, 1.4, 24, 5, [0.25, 0.5]),
+      stumps: terrain.scatter(r, 9 * k, 2, 20, 4, [0.9, 1.4]),
+      logs: terrain.scatter(r, 8 * k, 3, 24, 5, [1, 1.6], (p) => (p.y += 0.1)),
+      // haces de luz cerca de la cancha
+      shafts: terrain.free.scatter(r, 7, 1, 12, 7).map(([x, z]) => ({ x, y: groundY, z, w: 2.5 + r() * 3.5, h: 22 + r() * 10, rot: r() * Math.PI })),
+    };
+  }, [terrain, groundY, seed, q]);
+  const grass = useMemo(
+    () => meadowPlan(terrain, seed + 3, 1500 * q.meadow, 0.5, 22, [[0, 4, 0.3, 0.6], [1, 3, 0.5, 0.9], [5, 3, 0.4, 0.8], [6, 4, 0.2, 0.4], [21, 2, 0.4, 0.7], [25, 2, 0.5, 0.9], [27, 1, 0.5, 0.8], [18, 0.6, 0.3, 0.5]]),
+    [terrain, seed, q],
+  );
+  const ground = useMemo<SurfaceOptions>(
+    () => ({
+      surf: surfs.forestFloor, scale: 3.4, tint: '#6b5636', tintMix: 0.5, macro: 0.7,
+      over: { surf: surfs.meadow, scale: 3.6, mode: 'top', tint: '#52662c', tintMix: 0.7, patch: [0.48, 0.62], patchScale: 0.14 },
+    }),
+    [surfs],
+  );
+  const center = useMemo<[number, number, number]>(() => [layout.w / 2, layout.minY, layout.d / 2], [layout]);
+  const motesH = useMemo<[number, number]>(() => [-2, 5], []);
   return (
     <group>
       <WindClock />
-      <Ground tex="forestLeaves" scale={3.2} y={groundY} center={[center[0], center[2]]} color="#b9b49a" />
-      <TreeGrove kind="pine" items={pines} bark="pineBark" leafColor="#d7f0c8" shadows={high} fade={FADE_FAR} />
-      <TreeGrove kind="leafy" items={plan.leafy} bark="barkBrown" leafColor="#8fd06a" shadows={high} fade={FADE_FAR} />
-      <Bushes items={plan.bushes} color="#7cc35a" />
+      <Ground terrain={terrain} look={ground} q={q} radius={170} />
+      <Trees plant="fir" items={plan.fir} q={q} fade={FADE} color="#dfe8d2" />
+      <Trees plant="fir2" items={plan.fir2} q={q} fade={FADE} color="#dfe8d2" />
+      <Trees plant="oak" items={plan.oak} q={q} fade={FADE} />
+      <Trees plant="bush" items={plan.bush} q={q} fade={[1.2, 3]} wind={0.04} color="#bcd69a" gain={0.9} />
       <ModelScatter name="fern" items={plan.ferns} shadows={false} sway={[0.05, 1]} />
-      <ModelScatter name="mossRocks" items={plan.rocks} shadows={high} />
-      <ModelScatter name="stump" items={plan.stumps} shadows={high} />
-      <ModelScatter name="deadTreeTrunk" items={plan.logs} shadows={high} />
-      <LightShafts spots={plan.shafts} color="#fff1c4" opacity={0.11} />
-      <Motes center={center} spread={Math.max(layout.w, layout.d) * 0.7 + 6} height={motesH} count={Math.round(90 * q)} color="#d8ff8a" size={0.16} blink seed={seed} />
+      <ModelScatter name="mossRocks" items={plan.rocks} shadows={shadows} />
+      <ModelScatter name="stump" items={plan.stumps} shadows={shadows} />
+      <ModelScatter name="deadTreeTrunk" items={plan.logs} shadows={shadows} />
+      <Meadow items={grass} q={q} color="#c9d6b0" far={[24, 46]} />
+      <LightShafts spots={plan.shafts} color="#ffe9b8" opacity={0.07} />
+      <Motes center={center} spread={Math.max(layout.w, layout.d) * 0.7 + 6} height={motesH} count={Math.round(90 * Math.min(1, q.scatter))} color="#d8ff8a" size={0.11} blink seed={seed} />
     </group>
   );
-}
-
-/** Matas de hojas reales (la misma tarjeta de hojas que los árboles), instanciadas. */
-export function Bushes({ items, color }: { items: Placement[]; color: string }) {
-  const leaf = useTex('leavesCard', 1);
-  const built = useMemo(() => {
-    const geos = [1, 2, 3].map((s) => bushTemplate(s));
-    const mat = cameraFade(
-      windSway(new THREE.MeshStandardMaterial({ map: leaf.map, color, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }), 0.04, 1.2),
-      1, 2.5,
-    );
-    return { geos, mat };
-  }, [leaf, color]);
-  const groups = useMemo(() => {
-    const out: Placement[][] = [[], [], []];
-    items.forEach((p, i) => out[i % 3].push(p));
-    return out;
-  }, [items]);
-  return (
-    <group>
-      {built.geos.map((g, i) => (
-        <BushMesh key={i} geometry={g} material={built.mat} items={groups[i]} />
-      ))}
-    </group>
-  );
-}
-
-function BushMesh({ geometry, material, items }: { geometry: THREE.BufferGeometry; material: THREE.Material; items: Placement[] }) {
-  const mesh = useMemo(() => {
-    const m = new THREE.InstancedMesh(geometry, material, Math.max(1, items.length));
-    const M = new THREE.Matrix4();
-    const C = new THREE.Color();
-    items.forEach((p, i) => {
-      M.compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.rot, 0)), new THREE.Vector3(p.s, p.s * 0.85, p.s));
-      m.setMatrixAt(i, M);
-      const t = p.tint ?? 1;
-      m.setColorAt(i, C.setRGB(t, t, t));
-    });
-    m.count = items.length;
-    m.frustumCulled = false;
-    return m;
-  }, [geometry, material, items]);
-  if (!items.length) return null;
-  return <primitive object={mesh} />;
 }

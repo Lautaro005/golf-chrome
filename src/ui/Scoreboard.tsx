@@ -3,6 +3,7 @@
 import { getCourse } from '../game/levels/courses';
 import type { RoomState } from '../game/match/protocol';
 import { maxStrokesFor, relToPar, standings } from '../game/match/scoring';
+import { t } from '../i18n';
 import { BallIcon, slotColor } from './common';
 
 export function parsOf(room: RoomState): number[] {
@@ -29,7 +30,7 @@ export function Scoreboard({ room, selfId, compact }: { room: RoomState; selfId:
         <thead>
           <tr>
             <th className="pos">#</th>
-            <th className="who">Jugador</th>
+            <th className="who">{t('Jugador', 'Player')}</th>
             {pars.map((_, i) => (
               <th key={i} className={i === room.holeIdx && room.phase !== 'final' ? 'current' : ''}>
                 {i + 1}

@@ -4,7 +4,9 @@
 import { create } from 'zustand';
 import { DEFAULT_BALL, isBallStyle } from '../game/balls';
 import type { RoomState } from '../game/match/protocol';
+import { resolveLang, setLang, t, type LangPref } from '../i18n';
 import type { Session } from '../net/session';
+import { gpuName, guessQuality, QUALITY, type QualityId, type QualityPref } from '../render/quality';
 
 export type Screen = 'menu' | 'create' | 'join' | 'room';
 
@@ -13,7 +15,12 @@ export interface Prefs {
   /** drag = arrastrar hacia atrás (potencia por distancia); swing = velocidad del mouse. */
   controlMode: 'drag' | 'swing';
   sensitivity: number;
-  quality: 'high' | 'low';
+  quality: QualityPref;
+  /** Resolución del 3D respecto de la que pide la calidad (0.5–1). */
+  renderScale: number;
+  showFps: boolean;
+  /** Idioma: automático (el del navegador), español o inglés. */
+  lang: LangPref;
 }
 
 /** Con qué está jugando la persona (cambia textos de ayuda y controles en pantalla). */
@@ -35,6 +42,8 @@ interface AppState {
   screen: Screen;
   profile: Profile;
   prefs: Prefs;
+  /** Nivel que eligió (o al que bajó) la calidad automática. */
+  autoQuality: QualityId;
   session: Session | null;
   room: RoomState | null;
   connecting: string | null;
@@ -54,11 +63,14 @@ interface AppState {
   setInput: (k: InputKind) => void;
   setProfile: (p: Partial<Profile>) => void;
   setPrefs: (p: Partial<Prefs>) => void;
+  /** La calidad automática cambia de nivel (se recuerda para esta placa). */
+  setAutoQuality: (level: QualityId) => void;
   toast: (text: string, kind?: Toast['kind'], big?: boolean) => void;
 }
 
 const LS_PROFILE = 'golf-chrome:profile';
 const LS_PREFS = 'golf-chrome:prefs';
+const LS_AUTO = 'golf-chrome:auto-quality';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -83,13 +95,29 @@ export const isTouchDevice = typeof window !== 'undefined' && !!window.matchMedi
 const initialProfile = load<Profile>(LS_PROFILE, { name: '', ball: DEFAULT_BALL });
 if (!isBallStyle(initialProfile.ball)) initialProfile.ball = DEFAULT_BALL;
 
+const guessAuto = (gpu: string) => guessQuality(gpu, isTouchDevice, typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4);
+
+/** Nivel automático: el que quedó de la última vez en esta misma placa, o una estimación. */
+function initialAuto(): { gpu: string; level: QualityId } {
+  const gpu = typeof document === 'undefined' ? '' : gpuName();
+  const saved = load<{ gpu: string; level: QualityId }>(LS_AUTO, { gpu: '', level: 'medium' });
+  if (saved.gpu === gpu && gpu && saved.level in QUALITY) return { gpu, level: saved.level };
+  return { gpu, level: guessAuto(gpu) };
+}
+const auto = initialAuto();
+
+const initialPrefs = load<Prefs>(LS_PREFS, { volume: 0.7, controlMode: 'drag', sensitivity: 1, quality: 'auto', renderScale: 1, showFps: false, lang: 'auto' });
+if (initialPrefs.quality !== 'auto' && !(initialPrefs.quality in QUALITY)) initialPrefs.quality = 'auto';
+if (!['auto', 'es', 'en'].includes(initialPrefs.lang)) initialPrefs.lang = 'auto';
+setLang(resolveLang(initialPrefs.lang));
+
 let toastId = 1;
 
 export const useApp = create<AppState>((set, get) => ({
   screen: 'menu',
   profile: initialProfile,
-  // en celulares arranca en calidad liviana (se puede cambiar en Ajustes)
-  prefs: load<Prefs>(LS_PREFS, { volume: 0.7, controlMode: 'drag', sensitivity: 1, quality: isTouchDevice ? 'low' : 'high' }),
+  prefs: initialPrefs,
+  autoQuality: auto.level,
   session: null,
   room: null,
   connecting: null,
@@ -111,12 +139,19 @@ export const useApp = create<AppState>((set, get) => ({
     const profile = { ...get().profile, ...p };
     save(LS_PROFILE, profile);
     set({ profile });
-    get().session?.setProfile({ name: profile.name || 'Jugador', ball: profile.ball });
+    get().session?.setProfile({ name: profile.name || t('Jugador', 'Player'), ball: profile.ball });
   },
   setPrefs: (p) => {
     const prefs = { ...get().prefs, ...p };
     save(LS_PREFS, prefs);
+    setLang(resolveLang(prefs.lang));
+    // volver a "Automática" empieza de nuevo desde lo que estima para esta placa
+    if (p.quality === 'auto' && get().prefs.quality !== 'auto') get().setAutoQuality(guessAuto(auto.gpu));
     set({ prefs });
+  },
+  setAutoQuality: (level) => {
+    save(LS_AUTO, { gpu: auto.gpu, level });
+    set({ autoQuality: level });
   },
   toast: (text, kind = 'info', big = false) => {
     const id = toastId++;

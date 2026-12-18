@@ -5,6 +5,7 @@ import { Session } from '../src/net/session';
 import { RULES, PHYS } from '../src/game/constants';
 import { groundY, surfaceAt } from '../src/game/levels/layout';
 import { getCourse } from '../src/game/levels/courses';
+import { recommendedTime } from '../src/game/match/scoring';
 
 beforeAll(async () => {
   await loadRapier();
@@ -101,6 +102,20 @@ describe('Partida (host + clientes)', () => {
     } else {
       expect(r2.phase).toBe('final');
     }
+  });
+
+  it('el tiempo por hoyo es exactamente el elegido, también en los hoyos largos', async () => {
+    const { host, clients, advance } = await setup(1, { courseId: 'cumbres', timeLimit: 90 });
+    host.host!.startMatch();
+    await advance(RULES.introMs + 100);
+    expect(getCourse('cumbres').holes[0].par).toBe(7);
+    expect(clients[0].client.room!.phase).toBe('play');
+    const rem = clients[0].client.phaseRemainingMs();
+    expect(rem).toBeLessThanOrEqual(90_000);
+    expect(rem).toBeGreaterThan(88_000);
+    // la sala sólo recomienda más tiempo, no lo cambia
+    expect(recommendedTime(7)).toBe(135);
+    expect(recommendedTime(4)).toBe(90);
   });
 
   it('embocar marca al jugador como terminado (espectador) y el hoyo termina cuando todos terminan', async () => {

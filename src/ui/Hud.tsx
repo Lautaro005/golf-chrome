@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { play } from '../audio/sfx';
 import type { HoleInfo } from '../game/match/ClientController';
 import type { RoomState } from '../game/match/protocol';
-import { holeTimeScale, scoreLabel } from '../game/match/scoring';
+import { scoreLabel } from '../game/match/scoring';
 import type { Session } from '../net/session';
+import { t } from '../i18n';
+import { holeText } from '../i18n/game';
 import { powerColor } from '../render/AimGuide';
 import { view } from '../render/viewState';
 import { useApp } from '../state/store';
@@ -51,7 +53,7 @@ function TopBar({ session, room, hole }: { session: Session; room: RoomState; ho
   const me = session.client.me;
   const cur = me ? room.cur[me.id] : undefined;
   const rem = session.client.phaseRemainingMs();
-  const total = room.settings.timeLimit * holeTimeScale(hole.def.par) * 1000;
+  const total = room.settings.timeLimit * 1000;
   const urgent = room.phase === 'play' && rem < 15000;
   const tutorial = !!room.settings.tutorial;
   return (
@@ -61,16 +63,16 @@ function TopBar({ session, room, hole }: { session: Session; room: RoomState; ho
       ) : (
         <div className="hud-card hole-card">
           <span className="label">
-            Hoyo {room.holeIdx + 1}/{room.holeOrder.length}
+            {t('Hoyo', 'Hole')} {room.holeIdx + 1}/{room.holeOrder.length}
           </span>
-          <strong>{hole.def.name}</strong>
+          <strong>{holeText(hole.def).name}</strong>
           <span className="par">Par {hole.def.par}</span>
         </div>
       )}
       {tutorial ? (
         <div className="hud-card timer tut-timer">
           <span className="label">Tutorial</span>
-          <span>Sin reloj</span>
+          <span>{t('Sin reloj', 'No clock')}</span>
         </div>
       ) : (
       <div className={'hud-card timer' + (urgent ? ' urgent' : '')}>
@@ -83,7 +85,7 @@ function TopBar({ session, room, hole }: { session: Session; room: RoomState; ho
       </div>
       )}
       <div className="hud-card strokes-card">
-        <span className="label">Golpes</span>
+        <span className="label">{t('Golpes', 'Strokes')}</span>
         <strong className="strokes">{cur?.strokes ?? 0}</strong>
       </div>
     </div>
@@ -125,7 +127,7 @@ function PowerMeter() {
         fill.current.style.width = `${p * 100}%`;
         fill.current.style.background = '#' + powerColor(p).getHexString();
       }
-      if (pct.current) pct.current.textContent = a.charging ? (a.source === 'swing' ? 'Empujá hacia adelante' : `${Math.round(p * 100)}%`) : '';
+      if (pct.current) pct.current.textContent = a.charging ? (a.source === 'swing' ? t('Empujá hacia adelante', 'Push forward') : `${Math.round(p * 100)}%`) : '';
       if (reset.current) {
         const k = view.resetHoldStart ? Math.min(1, (performance.now() - view.resetHoldStart) / 700) : 0;
         reset.current.style.opacity = k > 0 ? '1' : '0';
@@ -145,7 +147,7 @@ function PowerMeter() {
       </div>
       <div className="reset-hold" ref={reset}>
         <div className="reset-ring" />
-        <span>Volviendo… +1</span>
+        <span>{t('Volviendo…', 'Going back…')} +1</span>
       </div>
     </>
   );
@@ -156,36 +158,41 @@ function Hints() {
   const mode = useApp((s) => s.prefs.controlMode);
   const input = useApp((s) => s.input);
   useEffect(() => {
-    const t = setTimeout(() => setOpen(false), 14000);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setOpen(false), 14000);
+    return () => clearTimeout(id);
   }, []);
+  const top = t('vista aérea', 'top view');
+  const reset = t('reiniciar (+1)', 'reset (+1)');
+  const scores = t('puntajes', 'scores');
+  const menu = t('menú', 'menu');
+  const power = t('mantené: W / S fuerza, soltá = tiro', 'hold: W / S power, release = shoot');
   const items: [string[], string][] =
     input === 'pad'
       ? [
-          [['A'], 'medidor'],
-          [['RT'], 'fuerza con el gatillo'],
-          [['Stick izq.'], 'apuntar'],
-          [['Stick der.'], 'cámara'],
-          [['Y'], 'vista aérea'],
-          [['X'], 'reiniciar (+1)'],
-          [['Select'], 'puntajes'],
-          [['Start'], 'menú'],
+          [['A'], t('mantené: stick ▲▼ fuerza, soltá = tiro', 'hold: stick ▲▼ power, release = shoot')],
+          [['RT'], t('fuerza con el gatillo', 'trigger power')],
+          [[t('Stick izq.', 'L stick')], t('apuntar', 'aim')],
+          [[t('Stick der.', 'R stick')], t('cámara', 'camera')],
+          [['Y'], top],
+          [['X'], reset],
+          [['Select'], scores],
+          [['Start'], menu],
         ]
       : input === 'touch'
         ? [
-            [['1 dedo'], 'arrastrá hacia atrás y soltá'],
-            [['2 dedos'], 'girar la cámara'],
-            [['Pellizcar'], 'zoom'],
+            [[t('1 dedo', '1 finger')], t('arrastrá hacia atrás y soltá', 'drag back and release')],
+            [[t('2 dedos', '2 fingers')], t('girar la cámara', 'turn the camera')],
+            [[t('Pellizcar', 'Pinch')], 'zoom'],
           ]
         : [
-            [['Click'], mode === 'drag' ? 'arrastrá hacia atrás y soltá' : 'atrás y empujá'],
-            [['Espacio'], 'medidor'],
-            [['A', 'D'], 'apuntar'],
-            [['Rueda'], 'zoom'],
-            [['F'], 'vista aérea'],
-            [['R'], 'reiniciar (+1)'],
-            [['Tab'], 'puntajes'],
-            [['Esc'], 'menú'],
+            [['Click'], mode === 'drag' ? t('arrastrá hacia atrás y soltá', 'drag back and release') : t('atrás y empujá', 'pull back and push')],
+            [[t('Espacio', 'Space')], power],
+            [['A', 'D'], t('apuntar', 'aim')],
+            [[t('Rueda', 'Wheel')], 'zoom'],
+            [['F'], top],
+            [['R'], reset],
+            [['Tab'], scores],
+            [['Esc'], menu],
           ];
   return (
     <div className={'hints' + (open ? ' open' : '')} onClick={() => setOpen((v) => !v)}>
@@ -200,7 +207,7 @@ function Hints() {
         ))
       ) : (
         <span>
-          <kbd>?</kbd> controles
+          <kbd>?</kbd> {t('controles', 'controls')}
         </span>
       )}
     </div>
@@ -217,24 +224,24 @@ function SpectatorBanner({ room, session }: { room: RoomState; session: Session 
   return (
     <div className="spectator">
       <div className="spec-status">
-        {mine.holed ? `Embocaste en ${mine.strokes} · ${scoreLabel(mine.strokes, session.client.hole?.def.par ?? 3)}` : 'Terminaste este hoyo'}
+        {mine.holed ? `${t('Embocaste en', 'You finished in')} ${mine.strokes} · ${scoreLabel(mine.strokes, session.client.hole?.def.par ?? 3)}` : t('Terminaste este hoyo', 'You are done with this hole')}
       </div>
       {target ? (
         <div className="spec-bar">
-          <button className="icon-btn" onClick={() => cycle(-1)} aria-label="Anterior">
+          <button className="icon-btn" onClick={() => cycle(-1)} aria-label={t('Anterior', 'Previous')}>
             ‹
           </button>
           <span>
-            Mirando a <b style={{ color: slotColor(target.slot) }}>{target.name}</b>
+            {t('Mirando a', 'Watching')} <b style={{ color: slotColor(target.slot) }}>{target.name}</b>
           </span>
-          <button className="icon-btn" onClick={() => cycle(1)} aria-label="Siguiente">
+          <button className="icon-btn" onClick={() => cycle(1)} aria-label={t('Siguiente', 'Next')}>
             ›
           </button>
         </div>
       ) : (
-        <div className="spec-bar">Esperando el resto…</div>
+        <div className="spec-bar">{t('Esperando el resto…', 'Waiting for the others…')}</div>
       )}
-      <small>Modo espectador · Q/E cambiar · F vista aérea</small>
+      <small>{t('Modo espectador · Q/E cambiar · F vista aérea', 'Spectator mode · Q/E switch · F top view')}</small>
     </div>
   );
 }
@@ -245,26 +252,27 @@ function WaitBall({ session, room }: { session: Session; room: RoomState }) {
   if (!me || room.phase !== 'play' || room.cur[me.id]?.done) return null;
   const b = session.client.latestBall(me.slot);
   if (!b || b.status === 'rest') return null;
-  return <div className="wait-ball">{b.status === 'oob' ? '¡Uy!' : ''}</div>;
+  return <div className="wait-ball">{b.status === 'oob' ? t('¡Uy!', 'Oops!') : ''}</div>;
 }
 
 function IntroBanner({ room, hole, session }: { room: RoomState; hole: HoleInfo; session: Session }) {
   useTick(200);
   const rem = session.client.phaseRemainingMs();
   const n = Math.ceil(rem / 1000);
+  const text = holeText(hole.def);
   return (
     <div className="intro">
       <div className="intro-card">
         <span className="label">
-          Hoyo {room.holeIdx + 1} de {room.holeOrder.length}
+          {t('Hoyo', 'Hole')} {room.holeIdx + 1} {t('de', 'of')} {room.holeOrder.length}
         </span>
-        <h2>{hole.def.name}</h2>
+        <h2>{text.name}</h2>
         <div className="intro-meta">
           {!room.settings.tutorial && <span>Par {hole.def.par}</span>}
-          <span>{room.settings.tutorial ? 'Sin reloj' : `⏱ ${fmtTime(room.settings.timeLimit * holeTimeScale(hole.def.par) * 1000)}`}</span>
+          <span>{room.settings.tutorial ? t('Sin reloj', 'No clock') : `⏱ ${fmtTime(room.settings.timeLimit * 1000)}`}</span>
         </div>
-        {hole.def.tip && <p className="tip">{hole.def.tip}</p>}
-        <div className="count">{n > 0 ? n : '¡Ya!'}</div>
+        {text.tip && <p className="tip">{text.tip}</p>}
+        <div className="count">{n > 0 ? n : t('¡Ya!', 'Go!')}</div>
       </div>
     </div>
   );
@@ -282,8 +290,8 @@ function ResultsPanel({ room, session }: { room: RoomState; session: Session }) 
   return (
     <div className="results">
       <div className="panel results-card">
-        <span className="label">Hoyo {room.holeIdx + 1} · Par {par}</span>
-        <h2>Resultados</h2>
+        <span className="label">{t('Hoyo', 'Hole')} {room.holeIdx + 1} · Par {par}</span>
+        <h2>{t('Resultados', 'Results')}</h2>
         <ul>
           {rows.map(({ p, c, v }, i) => (
             <li key={p.id} className={p.id === session.client.selfId ? 'me' : ''}>
@@ -291,12 +299,12 @@ function ResultsPanel({ room, session }: { room: RoomState; session: Session }) 
               <span className="swatch" style={{ background: slotColor(p.slot) }} />
               <BallIcon id={p.ball} size={22} />
               <span className="pname">{p.name}</span>
-              <span className="res-label">{v === null ? '—' : c?.holed ? scoreLabel(v, par) : c?.end === 'timeout' ? 'Sin tiempo' : c?.end === 'max' ? 'Máximo' : ''}</span>
+              <span className="res-label">{v === null ? '—' : c?.holed ? scoreLabel(v, par) : c?.end === 'timeout' ? t('Sin tiempo', 'Out of time') : c?.end === 'max' ? t('Máximo', 'Limit') : ''}</span>
               <strong>{v ?? '—'}</strong>
             </li>
           ))}
         </ul>
-        <p className="results-next">{last ? `Resultado final en ${rem}…` : `Siguiente hoyo en ${rem}…`}</p>
+        <p className="results-next">{last ? t('Resultado final en', 'Final results in') : t('Siguiente hoyo en', 'Next hole in')} {rem}…</p>
       </div>
     </div>
   );
@@ -319,7 +327,7 @@ export function FinalPanel({ session }: { session: Session }) {
   return (
     <div className="final">
       <div className="panel final-card">
-        <h2>¡Fin de la partida!</h2>
+        <h2>{t('¡Fin de la partida!', 'Match over!')}</h2>
         <div className="podium">
           {[1, 0, 2].map((i) =>
             podium[i] ? (
@@ -337,19 +345,19 @@ export function FinalPanel({ session }: { session: Session }) {
         <Scoreboard room={room} selfId={selfId} />
         <div className="final-actions">
           <button className="btn ghost" onClick={leaveRoom}>
-            Salir al menú
+            {t('Salir al menú', 'Exit to menu')}
           </button>
           {session.isHost ? (
             <>
               <button className="btn" onClick={() => session.host?.backToLobby()}>
-                Volver a la sala
+                {t('Volver a la sala', 'Back to the room')}
               </button>
               <button className="btn primary" onClick={() => session.host?.startMatch()}>
-                Jugar otra vez
+                {t('Jugar otra vez', 'Play again')}
               </button>
             </>
           ) : (
-            <span className="waiting">Esperando al anfitrión…</span>
+            <span className="waiting">{t('Esperando al anfitrión…', 'Waiting for the host…')}</span>
           )}
         </div>
       </div>
@@ -364,26 +372,26 @@ function PauseMenu({ session, room }: { session: Session; room: RoomState }) {
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && set({ menuOpen: false })}>
       <div className="panel pause">
-        <h2>Menú</h2>
-        <p className="muted">La partida sigue corriendo para todos.</p>
+        <h2>{t('Menú', 'Menu')}</h2>
+        <p className="muted">{t('La partida sigue corriendo para todos.', 'The match keeps running for everyone.')}</p>
         <button className="btn primary wide" onClick={() => set({ menuOpen: false })}>
-          Volver al juego
+          {t('Volver al juego', 'Back to the game')}
         </button>
         {!offline && (
           <button
             className="btn wide"
             onClick={async () => {
-              if (await copyText(inviteLink(room.code, roomPassword()))) toast('Link copiado', 'good');
+              if (await copyText(inviteLink(room.code, roomPassword()))) toast(t('Link copiado', 'Link copied'), 'good');
             }}
           >
-            Copiar link de invitación ({room.code})
+            {t('Copiar link de invitación', 'Copy invite link')} ({room.code})
           </button>
         )}
         <button className="btn wide" onClick={() => set({ settingsOpen: true })}>
-          Ajustes
+          {t('Ajustes', 'Settings')}
         </button>
         <button className="btn wide" onClick={() => set({ helpOpen: true })}>
-          Cómo jugar
+          {t('Cómo jugar', 'How to play')}
         </button>
         {session.isHost && (
           <button
@@ -393,11 +401,11 @@ function PauseMenu({ session, room }: { session: Session; room: RoomState }) {
               set({ menuOpen: false });
             }}
           >
-            Terminar partida y volver a la sala
+            {t('Terminar partida y volver a la sala', 'End the match and go back to the room')}
           </button>
         )}
         <button className="btn danger wide" onClick={leaveRoom}>
-          {session.isHost && !offline ? 'Cerrar sala y salir' : 'Salir al menú'}
+          {session.isHost && !offline ? t('Cerrar sala y salir', 'Close room and exit') : t('Salir al menú', 'Exit to menu')}
         </button>
       </div>
     </div>
@@ -440,12 +448,12 @@ export function Hud({ session }: { session: Session }) {
       {showScores && (
         <div className="scores-overlay">
           <div className="panel">
-            <h3>Puntajes</h3>
+            <h3>{t('Puntajes', 'Scores')}</h3>
             <Scoreboard room={room} selfId={selfId} />
           </div>
         </div>
       )}
-      <button className="hud-menu-btn icon-btn" onClick={() => useApp.getState().set({ menuOpen: true })} aria-label="Menú">
+      <button className="hud-menu-btn icon-btn" onClick={() => useApp.getState().set({ menuOpen: true })} aria-label={t('Menú', 'Menu')}>
         <Icon name="menu" size={20} />
       </button>
       <button
@@ -453,7 +461,7 @@ export function Hud({ session }: { session: Session }) {
         onPointerDown={() => useApp.getState().set({ showScores: true })}
         onPointerUp={() => useApp.getState().set({ showScores: false })}
         onPointerLeave={() => useApp.getState().set({ showScores: false })}
-        aria-label="Puntajes"
+        aria-label={t('Puntajes', 'Scores')}
       >
         <Icon name="list" size={20} />
       </button>

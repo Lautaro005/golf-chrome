@@ -8,6 +8,7 @@ import { play } from '../audio/sfx';
 import { TUTORIAL_ZONES } from '../game/levels/courses/tutorial';
 import { DEFAULT_SETTINGS } from '../game/match/protocol';
 import type { Session } from '../net/session';
+import { strokesText, t, tr, type Bi } from '../i18n';
 import { view } from '../render/viewState';
 import { useApp, type InputKind } from '../state/store';
 import { createRoom, leaveRoom, startTutorial } from './actions';
@@ -16,103 +17,142 @@ import { Icon, type IconName } from './icons';
 type Check = 'start' | 'look' | 'overview' | 'holed';
 
 interface Step {
-  title: string;
+  title: Bi;
   /** Texto (o uno por dispositivo). `[[X]]` se dibuja como tecla, `**x**` en negrita. */
-  text: string | Record<InputKind, string>;
+  text: Bi | Record<InputKind, Bi>;
   zone?: keyof typeof TUTORIAL_ZONES;
   check?: Check;
 }
 
+const safeSpot = (key: string): Bi => [
+  `En el **hielo** la pelota casi no frena: tirá suave. Si quedás en un mal lugar, mantené ${key} para volver al último lugar seguro (suma +1).`,
+  `On **ice** the ball barely slows down: shoot softly. If you end up in a bad spot, hold ${key} to go back to the last safe one (adds +1).`,
+];
+const overviewText = (key: string): Bi => [
+  `Usá ${key} para ver el hoyo entero desde arriba. De nuevo para volver.`,
+  `Use ${key} to see the whole hole from above. Again to go back.`,
+];
+
 export const TUTORIAL_STEPS: Step[] = [
   {
-    title: '¡Bienvenido!',
-    text: 'Vas a recorrer un hoyo con todo lo que hay en el juego. Seguí la **luz verde**: cada estación te enseña algo. Acá no hay reloj ni límite de golpes.',
+    title: ['¡Bienvenido!', 'Welcome!'],
+    text: [
+      'Vas a recorrer un hoyo con todo lo que hay en el juego. Seguí la **luz verde**: cada estación te enseña algo. Acá no hay reloj ni límite de golpes.',
+      'You are going to play a hole with everything in the game. Follow the **green light**: each station teaches you something. There is no clock and no stroke limit here.',
+    ],
     check: 'start',
   },
   {
-    title: 'Mirá alrededor',
+    title: ['Mirá alrededor', 'Look around'],
     text: {
-      mouse: 'Girá la cámara con [[A]] [[D]] o las flechas, o mantené [[Click derecho]] y arrastrá. Con la [[Rueda]] acercás y alejás.',
-      touch: 'Arrastrá con **dos dedos** para girar la cámara y pellizcá para acercar. Los botones [[⟲]] [[⟳]] también giran.',
-      pad: 'Con el **stick izquierdo** apuntás y con el **derecho** movés la cámara. [[▲]] [[▼]] en la cruceta acercan y alejan.',
+      mouse: [
+        'Girá la cámara con [[A]] [[D]] o las flechas, o mantené [[Click derecho]] y arrastrá. Con la [[Rueda]] acercás y alejás.',
+        'Turn the camera with [[A]] [[D]] or the arrow keys, or hold [[Right click]] and drag. Use the [[Wheel]] to zoom.',
+      ],
+      touch: [
+        'Arrastrá con **dos dedos** para girar la cámara y pellizcá para acercar. Los botones [[⟲]] [[⟳]] también giran.',
+        'Drag with **two fingers** to turn the camera and pinch to zoom. The buttons [[⟲]] [[⟳]] turn it too.',
+      ],
+      pad: [
+        'Con el **stick izquierdo** apuntás y con el **derecho** movés la cámara. [[▲]] [[▼]] en la cruceta acercan y alejan.',
+        'Aim with the **left stick** and move the camera with the **right** one. [[▲]] [[▼]] on the D-pad zoom.',
+      ],
     },
     check: 'look',
   },
   {
-    title: 'Tu primer tiro',
+    title: ['Tu primer tiro', 'Your first shot'],
     text: {
-      mouse: 'Mantené [[Click]], **arrastrá hacia atrás** (más lejos = más fuerte) y soltá. La flecha muestra hacia dónde va. También podés mantener [[Espacio]] y soltar con el medidor.',
-      touch: 'Apoyá **un dedo**, arrastrá hacia atrás (más lejos = más fuerte) y soltá. Para cancelar, volvé el dedo al punto de partida.',
-      pad: 'Mantené [[A]]: la barra sube y baja; soltá con la fuerza que quieras. Con [[RT]] la fuerza es lo que apretás el gatillo. [[B]] cancela.',
+      mouse: [
+        'Mantené [[Click]], **arrastrá hacia atrás** (más lejos = más fuerte) y soltá. También podés mantener [[Espacio]], regular la fuerza con [[W]] y [[S]], y soltar para tirar.',
+        'Hold [[Click]], **drag back** (further = harder) and release. You can also hold [[Space]], set the power with [[W]] and [[S]], and release to shoot.',
+      ],
+      touch: [
+        'Apoyá **un dedo**, arrastrá hacia atrás (más lejos = más fuerte) y soltá. Para cancelar, volvé el dedo al punto de partida.',
+        'Put **one finger** down, drag back (further = harder) and release. To cancel, move your finger back to where it started.',
+      ],
+      pad: [
+        'Mantené [[A]], regulá la fuerza con el **stick izquierdo** o [[▲]] [[▼]] y soltá para tirar. Con [[RT]] la fuerza es lo que apretás el gatillo. [[B]] cancela.',
+        'Hold [[A]], set the power with the **left stick** or [[▲]] [[▼]] and release to shoot. With [[RT]] the power is how hard you press. [[B]] cancels.',
+      ],
     },
     zone: 'A',
   },
   {
-    title: 'Rampas',
-    text: 'Para subir una **rampa** hace falta más fuerza: si te quedás corto, la pelota vuelve a bajar.',
+    title: ['Rampas', 'Ramps'],
+    text: [
+      'Para subir una **rampa** hace falta más fuerza: si te quedás corto, la pelota vuelve a bajar.',
+      'Climbing a **ramp** takes more power: if you come up short, the ball rolls back down.',
+    ],
     zone: 'B',
   },
   {
-    title: 'Arena',
-    text: 'La **arena** frena muchísimo. Pegale fuerte para cruzarla de una.',
+    title: ['Arena', 'Sand'],
+    text: ['La **arena** frena muchísimo. Pegale fuerte para cruzarla de una.', '**Sand** slows you down a lot. Hit it hard to cross it in one go.'],
     zone: 'C',
   },
   {
-    title: 'Rebotes',
-    text: 'Las paredes y barandas **rebotan**. Para doblar la curva apuntá a la pared del fondo y dejá que la pelota rebote hacia el otro carril.',
+    title: ['Rebotes', 'Bank shots'],
+    text: [
+      'Las paredes y barandas **rebotan**. Para doblar la curva apuntá a la pared del fondo y dejá que la pelota rebote hacia el otro carril.',
+      'Walls and rails **bounce**. To take the turn, aim at the back wall and let the ball bounce into the other lane.',
+    ],
     zone: 'D',
   },
+  { title: ['Hielo', 'Ice'], text: { mouse: safeSpot('[[R]]'), touch: safeSpot('[[↺]]'), pad: safeSpot('[[X]]') }, zone: 'E' },
   {
-    title: 'Hielo',
-    text: {
-      mouse: 'En el **hielo** la pelota casi no frena: tirá suave. Si quedás en un mal lugar, mantené [[R]] para volver al último lugar seguro (suma +1).',
-      touch: 'En el **hielo** la pelota casi no frena: tirá suave. Si quedás en un mal lugar, mantené el botón [[↺]] para volver al último lugar seguro (suma +1).',
-      pad: 'En el **hielo** la pelota casi no frena: tirá suave. Si quedás en un mal lugar, mantené [[X]] para volver al último lugar seguro (suma +1).',
-    },
-    zone: 'E',
-  },
-  {
-    title: 'Flechas',
-    text: 'Las **flechas** empujan la pelota hacia donde apuntan. Pasá por arriba y dejá que te lleven rampa abajo.',
+    title: ['Flechas', 'Arrows'],
+    text: [
+      'Las **flechas** empujan la pelota hacia donde apuntan. Pasá por arriba y dejá que te lleven rampa abajo.',
+      '**Arrows** push the ball in their direction. Roll over them and let them take you down the ramp.',
+    ],
     zone: 'F',
   },
   {
-    title: 'Hongos',
-    text: 'Los **hongos** (y los cactus del desierto) rebotan fuerte. Usalos para cambiar de dirección o esquivalos.',
+    title: ['Hongos', 'Mushrooms'],
+    text: [
+      'Los **hongos** (y los cactus del desierto) rebotan fuerte. Usalos para cambiar de dirección o esquivalos.',
+      '**Mushrooms** (and the cacti in the desert) bounce hard. Use them to change direction or avoid them.',
+    ],
     zone: 'G',
   },
   {
-    title: 'Agua',
-    text: 'Cruzá por el puente. Si caés al **agua** o al vacío **no suma golpe**: la pelota vuelve al último lugar donde estaba quieta.',
+    title: ['Agua', 'Water'],
+    text: [
+      'Cruzá por el puente. Si caés al **agua** o al vacío **no suma golpe**: la pelota vuelve al último lugar donde estaba quieta.',
+      'Cross by the bridge. Falling into **water** or the void has **no penalty**: the ball goes back to the last place it stood still.',
+    ],
     zone: 'H',
   },
   {
-    title: 'Trampolín',
-    text: 'El **trampolín** hace saltar la pelota. Pasá por arriba con fuerza media para cruzar la quebrada.',
+    title: ['Trampolín', 'Trampoline'],
+    text: [
+      'El **trampolín** hace saltar la pelota. Pasá por arriba con fuerza media para cruzar la quebrada.',
+      'The **trampoline** makes the ball jump. Roll over it at medium power to clear the ravine.',
+    ],
     zone: 'I',
   },
   {
-    title: 'Portales',
-    text: 'Entrá al **portal**: salís por su pareja, del otro lado de la pared.',
+    title: ['Portales', 'Portals'],
+    text: ['Entrá al **portal**: salís por su pareja, del otro lado de la pared.', 'Go into the **portal**: you come out of its pair, on the other side of the wall.'],
     zone: 'J',
   },
   {
-    title: 'Molinetes',
-    text: 'El **molinete** gira sin parar: esperá el hueco y tirá en el momento justo.',
+    title: ['Molinetes', 'Windmills'],
+    text: ['El **molinete** gira sin parar: esperá el hueco y tirá en el momento justo.', 'The **windmill** never stops: wait for the gap and shoot at the right moment.'],
     zone: 'K',
   },
   {
-    title: 'Vista aérea',
-    text: {
-      mouse: 'Apretá [[F]] para ver el hoyo entero desde arriba. Apretá de nuevo para volver.',
-      touch: 'Tocá el botón [[👁]] para ver el hoyo entero desde arriba. Tocalo de nuevo para volver.',
-      pad: 'Apretá [[Y]] para ver el hoyo entero desde arriba. Apretá de nuevo para volver.',
-    },
+    title: ['Vista aérea', 'Top view'],
+    text: { mouse: overviewText('[[F]]'), touch: overviewText('[[👁]]'), pad: overviewText('[[Y]]') },
     check: 'overview',
   },
   {
-    title: '¡A embocar!',
-    text: 'El hoyo está al final del carril. Cerca del hoyo tirá suave: si la pelota va muy rápido, pasa de largo.',
+    title: ['¡A embocar!', 'Sink it!'],
+    text: [
+      'El hoyo está al final del carril. Cerca del hoyo tirá suave: si la pelota va muy rápido, pasa de largo.',
+      'The hole is at the end of the lane. Shoot softly near it: if the ball goes too fast, it flies past.',
+    ],
     check: 'holed',
   },
 ];
@@ -250,20 +290,20 @@ export function TutorialGuide({ session }: { session: Session }) {
 
   const step = TUTORIAL_STEPS[p.step];
   if (!step) return null;
-  const text = typeof step.text === 'string' ? step.text : step.text[input];
+  const text = tr('mouse' in step.text ? step.text[input] : step.text);
   const total = TUTORIAL_STEPS.length;
   return (
     <>
       <div className={'tut-card' + (collapsed ? ' collapsed' : '')} role="status" aria-live="polite">
         <div className="tut-top">
           <span className="label">
-            Tutorial · paso {p.step + 1} de {total}
+            Tutorial · {t('paso', 'step')} {p.step + 1} {t('de', 'of')} {total}
           </span>
-          <button className="tut-min" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? 'Mostrar la guía' : 'Achicar la guía'}>
+          <button className="tut-min" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? t('Mostrar la guía', 'Show the guide') : t('Achicar la guía', 'Minimize the guide')}>
             {collapsed ? '+' : '–'}
           </button>
         </div>
-        <h3 key={p.step}>{step.title}</h3>
+        <h3 key={p.step}>{tr(step.title)}</h3>
         {!collapsed && (
           <>
             <p key={'t' + p.step}>
@@ -277,7 +317,7 @@ export function TutorialGuide({ session }: { session: Session }) {
                   setP({ ...p, started: true });
                 }}
               >
-                <Icon name="play" size={16} /> Empezar
+                <Icon name="play" size={16} /> {t('Empezar', 'Start')}
               </button>
             )}
           </>
@@ -290,7 +330,7 @@ export function TutorialGuide({ session }: { session: Session }) {
       </div>
       {splash && (
         <div className="tut-bubble">
-          <b>¡Al agua!</b> Mirá el contador: no sumó golpe. La pelota vuelve al último lugar donde estaba quieta.
+          <b>{t('¡Al agua!', 'Splash!')}</b> {t('Mirá el contador: no sumó golpe. La pelota vuelve al último lugar donde estaba quieta.', 'Look at the counter: no penalty. The ball goes back to the last place it stood still.')}
         </div>
       )}
     </>
@@ -308,16 +348,16 @@ export function TutorialComplete({ session }: { session: Session }) {
         <div className="tut-done-icon">
           <Icon name="flag" size={34} />
         </div>
-        <h2>¡Tutorial completo!</h2>
-        <p className="muted">Embocaste en {strokes} {strokes === 1 ? 'golpe' : 'golpes'}. Ya sabés todo lo que hay en el juego.</p>
+        <h2>{t('¡Tutorial completo!', 'Tutorial complete!')}</h2>
+        <p className="muted">{t(`Embocaste en ${strokesText(strokes)}. Ya sabés todo lo que hay en el juego.`, `You finished in ${strokesText(strokes)}. Now you know everything in the game.`)}</p>
         <ul className="tut-recap">
-          <li>En una partida todos juegan el hoyo <b>al mismo tiempo</b>, con reloj y un máximo de golpes.</li>
-          <li>Gana quien termine el recorrido con <b>menos golpes</b>.</li>
-          <li>Mantené <kbd>Tab</kbd> (o el botón de puntajes) para ver cómo va cada uno.</li>
+          <li><RichText text={t('En una partida todos juegan el hoyo **al mismo tiempo**, con reloj y un máximo de golpes.', 'In a match everyone plays the hole **at the same time**, with a clock and a stroke limit.')} /></li>
+          <li><RichText text={t('Gana quien termine el recorrido con **menos golpes**.', 'Whoever finishes the course with the **fewest strokes** wins.')} /></li>
+          <li><RichText text={t('Mantené [[Tab]] (o el botón de puntajes) para ver cómo va cada uno.', 'Hold [[Tab]] (or the scores button) to see how everyone is doing.')} /></li>
         </ul>
         <div className="final-actions">
           <button className="btn ghost" onClick={leaveRoom}>
-            Volver al menú
+            {t('Volver al menú', 'Back to menu')}
           </button>
           <button
             className="btn"
@@ -326,7 +366,7 @@ export function TutorialComplete({ session }: { session: Session }) {
               setTimeout(startTutorial, 50);
             }}
           >
-            Repetir tutorial
+            {t('Repetir tutorial', 'Repeat tutorial')}
           </button>
           <button
             className="btn primary"
@@ -335,7 +375,7 @@ export function TutorialComplete({ session }: { session: Session }) {
               setTimeout(() => createRoom({ ...DEFAULT_SETTINGS }, '', 'offline'), 50);
             }}
           >
-            <Icon name="flag" size={16} /> Jugar práctica
+            <Icon name="flag" size={16} /> {t('Jugar práctica', 'Play practice')}
           </button>
         </div>
       </div>

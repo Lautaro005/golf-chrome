@@ -25,8 +25,10 @@
   - 🏜️ **Cañón del Sol**: mesetas de arenisca sobre las dunas, salares, viento de arena, oasis, cuevas y cañones.
   - 🏔️ **Cumbres Nevadas**: senderos largos de montaña en zigzag (≈7 golpes por hoyo), con ventisqueros, hielo, puentes y bordes sin baranda.
 - **Hoyos largos con atajos de trickshot** en Bosque y Cañón: rampas que vuelan sobre quebradas, trampolines, flechas y portales. El camino seguro siempre existe; el atajo ahorra golpes si sale.
-- **Escenarios con modelos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com)), árboles que se mueven con el viento y un hoyo con bandera de tela que flamea.
-- **Partidas de 9 a 25 hoyos**, en orden o al azar, con **1:30 por hoyo** (configurable).
+- **Escenarios con modelos, cielos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com)), pasto con volumen, agua con espuma, árboles que se mueven con el viento y una bandera de tela que flamea.
+- **Cuatro niveles de calidad gráfica** (Baja, Media, Alta y Ultra) y uno automático que se adapta a tu equipo.
+- **En español y en inglés:** arranca en el idioma del navegador y se cambia en Ajustes.
+- **Partidas de 9 a 25 hoyos**, en orden o al azar, con **1:30 por hoyo** (lo elige el anfitrión; la sala avisa si puede quedar corto para el mapa).
 - **Modo espectador:** cuando embocás, mirás a los que siguen jugando. En el hoyo siguiente todos vuelven a jugar.
 - **Tabla de puntajes** (Tab), resultados de cada hoyo y podio al final.
 - **10 estilos de pelota** y el nombre de cada jugador sobre su pelota.
@@ -43,8 +45,8 @@
     <td><img src="docs/juego.jpg" alt="Un hoyo de Órbita Neón"></td>
   </tr>
   <tr>
-    <td><img src="docs/cumbres.jpg" alt="Molino de troncos sobre el hielo en Cumbres Nevadas"></td>
-    <td><img src="docs/cumbres-aerea.jpg" alt="Vista aérea de un hoyo de Cumbres Nevadas con un arroyo"></td>
+    <td><img src="docs/cumbres.jpg" alt="Un hoyo con rocas en Cumbres Nevadas"></td>
+    <td><img src="docs/valle.jpg" alt="Un hoyo con hongos en Valle Esmeralda"></td>
   </tr>
 </table>
 
@@ -60,7 +62,7 @@
 | Acción | Mouse y teclado | Celular / tablet | Joystick |
 |---|---|---|---|
 | Tirar | Click izquierdo, arrastrar hacia atrás (más lejos = más fuerte) y soltar | Un dedo: arrastrar hacia atrás y soltar | RT: la fuerza es lo que apretás, soltá para tirar |
-| Tirar con medidor | Mantener Espacio y soltar | — | Mantener A y soltar |
+| Tirar regulando la fuerza | Mantener Espacio, W sube y S baja la fuerza, soltar para tirar | — | Mantener A, stick izquierdo o cruceta ▲▼, soltar para tirar |
 | Apuntar | A/D o flechas | Arrastre hacia los costados | Stick izquierdo · LB/RB ajuste fino |
 | Cámara | Click derecho + arrastrar · W/S inclinar · rueda zoom | Dos dedos (girar e inclinar) · pellizcar zoom · botones ⟲ ⟳ | Stick derecho · cruceta ▲▼ zoom |
 | Cancelar el tiro | Click derecho o Esc | Volver el dedo al punto de partida | B |
@@ -72,11 +74,11 @@
 
 Con el joystick también se manejan los menús: cruceta o stick para moverse, A para elegir y B para volver. En el celular conviene jugar con la pantalla acostada.
 
-En **Ajustes** podés cambiar a modo "swing" (la fuerza sale de la velocidad del mouse), la sensibilidad, el volumen y la calidad gráfica.
+En **Ajustes** hay tres secciones: General (idioma y volumen), Gráficos (calidad, resolución y cuadros por segundo) y Controles (modo "swing", donde la fuerza sale de la velocidad del mouse, y sensibilidad).
 
 ### Reglas
 
-- Máximo **12 golpes** por hoyo (par + 5 en los hoyos largos de Cumbres Nevadas, que también tienen más tiempo).
+- Máximo **12 golpes** por hoyo (o par + 5 en los hoyos de par alto).
 - Caerse al agua o al vacío **no suma golpes de castigo**: la pelota vuelve al último lugar donde estaba quieta (el tiro sí cuenta). Reiniciar con R suma **+1**.
 - Si se acaba el tiempo, se anotan tus golpes **+2**, con un mínimo de par+2 y el tope de golpes del hoyo como máximo.
 - Quien entra con la partida empezada juega desde el hoyo actual y suma par+3 en cada hoyo que se perdió.
@@ -88,7 +90,7 @@ Es una página estática: no hay servidor del juego.
 
 - **Conexión:** los jugadores se encuentran a través de relays públicos (Nostr) con [Trystero](https://github.com/dmotz/trystero). Después la partida va **directo entre navegadores** por WebRTC.
 - **Física:** el navegador del **anfitrión** corre la física ([Rapier](https://rapier.rs/)) y manda el estado 20 veces por segundo. Los demás mandan sus tiros y ven la partida interpolada.
-- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Rocas, helechos, troncos y texturas son assets CC0 de [Poly Haven](https://polyhaven.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los pinos, cactus y arbustos se generan por código con esas cortezas y hojas. Los sonidos se sintetizan en el momento, sin archivos de audio.
+- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Cielos, texturas, rocas y plantas son assets CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los hongos, cactus, montañas y el agua se generan por código. Los sonidos se sintetizan en el momento, sin archivos de audio.
 
 **Límites:**
 - Si el anfitrión se va, la partida termina.
@@ -131,7 +133,8 @@ La documentación técnica (arquitectura, formato de los hoyos, cómo agregar ma
 src/
   game/      lógica pura en TypeScript: física, reglas, partida, hoyos (testeable sin navegador)
     levels/courses/   los 25 hoyos de cada mapa, dibujados en ASCII
-  assets/    modelos (.glb) y texturas (.webp) CC0, con sus créditos
+  assets/    modelos (.glb), cielos, texturas y plantas (.webp) CC0, con sus créditos
+  i18n/      idiomas: español e inglés
   net/       conexión: Trystero (online), BroadcastChannel (?net=local) y sesión host/cliente
   render/    escena 3D con React Three Fiber
     scenery/  escenarios: árboles, cactus y modelos instanciados, suelo, partículas
@@ -152,7 +155,7 @@ Todo lo hacen los workflows de GitHub Actions (`.github/workflows/`):
 
 Para sacar una versión nueva:
 
-1. Anotá los cambios en `CHANGELOG.md` bajo `## [Sin publicar]`. Cambiá ese título por la versión y la fecha (por ejemplo `## [0.2.0] - 2027-01-10`).
+1. Anotá los cambios en `CHANGELOG.md` (y su versión en inglés, `CHANGELOG.en.md`) bajo `## [Sin publicar]`. Cambiá ese título por la versión y la fecha (por ejemplo `## [0.2.0] - 2027-01-10`).
 2. Subí la versión en `package.json` (y `package-lock.json`) sin crear el tag:
    ```bash
    npm version minor --no-git-tag-version
@@ -172,4 +175,4 @@ Para reportar una vulnerabilidad, mirá [SECURITY.md](SECURITY.md). No abras un 
 
 ## Licencia
 
-[MIT](LICENSE). Golf Chrome es un juego original: los hoyos, los gráficos y los sonidos están hechos para este proyecto. Los modelos y texturas de `src/assets/` son CC0 de [Poly Haven](https://polyhaven.com) (ver [CREDITS.md](src/assets/CREDITS.md)).
+[MIT](LICENSE). Golf Chrome es un juego original: los hoyos, los gráficos y los sonidos están hechos para este proyecto. Los modelos y texturas de `src/assets/` son CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) (ver [CREDITS.md](src/assets/CREDITS.md)).

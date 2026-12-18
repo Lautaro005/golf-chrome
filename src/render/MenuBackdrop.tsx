@@ -3,7 +3,6 @@
 // cada ~30 s alternando los mapas.
 
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BALL_STYLES } from '../game/balls';
@@ -19,6 +18,8 @@ import { Simulation } from '../game/sim/Simulation';
 import { useApp } from '../state/store';
 import { Balls, type BallSource } from './Balls';
 import { Particles, fx } from './Effects';
+import { Post } from './Post';
+import { QUALITY, useDpr, useQuality, type Quality } from './quality';
 import { THEMES } from './theme';
 import { World } from './World';
 import { powerFor } from '../game/power';
@@ -160,7 +161,7 @@ class Demo implements BallSource {
   }
 }
 
-function DemoScene({ demo, high }: { demo: Demo; high: boolean }) {
+function DemoScene({ demo, q }: { demo: Demo; q: Quality }) {
   const theme = THEMES[getCourse(demo.course).theme];
   const L = demo.layout;
   const center = useMemo(() => new THREE.Vector3(L.w / 2, (L.minY + L.maxY) / 2, L.d / 2), [L]);
@@ -182,14 +183,10 @@ function DemoScene({ demo, high }: { demo: Demo; high: boolean }) {
   });
   return (
     <>
-      <World layout={L} geo={demo.geo} theme={theme} getTime={() => demo.sim.time} high={high} />
+      <World layout={L} geo={demo.geo} theme={theme} getTime={() => demo.sim.time} q={q} />
       <Balls client={demo} players={demo.players} selfId="" cup={L.cup} />
       <Particles />
-      {high && (
-        <EffectComposer multisampling={0}>
-          <Bloom intensity={theme.bloom} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur />
-        </EffectComposer>
-      )}
+      <Post theme={theme} q={q} />
     </>
   );
 }
@@ -198,7 +195,10 @@ export function MenuBackdrop() {
   const [R, setR] = useState<Rapier | null>(null);
   const [i, setI] = useState(() => Math.floor(Math.random() * SHOWCASE.length));
   const [fade, setFade] = useState(true);
-  const high = useApp((s) => s.prefs.quality) === 'high';
+  const level = useQuality();
+  // el menú no necesita Ultra: es un fondo
+  const q = level.id === 'ultra' ? QUALITY.high : level;
+  const dpr = useDpr(q);
 
   useEffect(() => {
     let alive = true;
@@ -226,8 +226,8 @@ export function MenuBackdrop() {
 
   return (
     <div className="menu-backdrop">
-      <Canvas shadows={high ? 'percentage' : false} dpr={high ? [1, 1.5] : [0.6, 1]} camera={{ fov: 45, near: 0.1, far: 900 }} gl={{ antialias: !high }}>
-        {demo && <DemoScene key={demo.id} demo={demo} high={high} />}
+      <Canvas key={q.id} shadows={q.shadowMap ? 'percentage' : false} dpr={dpr} camera={{ fov: 45, near: 0.1, far: 900 }} gl={{ antialias: !q.post }}>
+        {demo && <DemoScene key={demo.id} demo={demo} q={q} />}
       </Canvas>
       <div className={'menu-backdrop-fade' + (fade || !demo ? ' on' : '')} />
     </div>

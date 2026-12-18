@@ -85,37 +85,6 @@ export class FreeSpace {
   }
 }
 
-/** Reescribe las UV con coordenadas de mundo (caras planas): techo → (x, z), paredes → (x o z, y). */
-export function worldUv(g: THREE.BufferGeometry, scale = 1) {
-  const pos = g.getAttribute('position');
-  if (!g.getAttribute('normal')) g.computeVertexNormals();
-  const nor = g.getAttribute('normal');
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
-    let u: number, v: number;
-    if (ny > 0.6) {
-      u = x;
-      v = z;
-    } else if (nx > nz) {
-      u = z;
-      v = y;
-    } else {
-      u = x;
-      v = y;
-    }
-    uv[i * 2] = u / scale;
-    uv[i * 2 + 1] = v / scale;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-
-/**
- * Hace que el material se "disuelva" (tramado) cuando está a menos de `end` unidades de la
- * cámara: así un árbol o una roca nunca tapan la pelota cuando la cámara pasa cerca.
- */
 /** Le saca color a la textura (`map`) antes de multiplicarla por el color del material (roca marrón → granito gris). */
 export function desaturateMap<M extends THREE.Material>(mat: M, amount: number): M {
   const prev = mat.onBeforeCompile;
@@ -135,6 +104,10 @@ export function desaturateMap<M extends THREE.Material>(mat: M, amount: number):
   return mat;
 }
 
+/**
+ * Hace que el material se "disuelva" (tramado) cuando está a menos de `end` unidades de la
+ * cámara: así un árbol o una roca nunca tapan la pelota cuando la cámara pasa cerca.
+ */
 export function cameraFade<M extends THREE.Material>(mat: M, start = 1.2, end = 3.2): M {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey?.bind(mat);
@@ -165,6 +138,27 @@ export function cameraFade<M extends THREE.Material>(mat: M, start = 1.2, end = 
       );
   };
   mat.customProgramCacheKey = () => `fade${start}-${end}|${prevKey ? prevKey() : ''}`;
+  return mat;
+}
+
+/** Nieve acumulada sobre las caras de un modelo que miran hacia arriba (en el mundo, ya girado). */
+export function snowOnTop<M extends THREE.Material>(mat: M): M {
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey?.bind(mat);
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev?.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_physical_fragment>',
+      `{
+        float up = dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+        float k = smoothstep(.35, .62, up);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .88), k);
+        roughnessFactor = mix(roughnessFactor, .75, k);
+      }
+      #include <lights_physical_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => `snow|${prevKey ? prevKey() : ''}`;
   return mat;
 }
 

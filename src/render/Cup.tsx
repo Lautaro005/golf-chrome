@@ -1,4 +1,4 @@
-// Hoyo y bandera: el pasto se "recorta" con un shader (no hay agujero en la malla), adentro
+// Hoyo y bandera: el pasto se "recorta" con un shader (`cup` en `surface.ts`), adentro
 // hay una copa de verdad (borde de tierra, vaso blanco, fondo) y la bandera es una tela que
 // flamea con el número del hoyo en las dos caras.
 
@@ -6,27 +6,11 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { PHYS } from '../game/constants';
-import type { HoleLayout, Vec3 } from '../game/levels/layout';
+import type { HoleLayout } from '../game/levels/layout';
 import type { ThemePalette } from './theme';
 
 /** Profundidad visual de la copa (la pelota embocada queda apoyada en el fondo). */
 export const CUP_DEPTH = 0.56;
-
-/** Descarta los fragmentos del piso dentro del radio del hoyo. */
-export function cupCutout(mat: THREE.MeshStandardMaterial, cup: Vec3) {
-  const r = PHYS.cupRadius;
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uCup = { value: new THREE.Vector3(cup.x, cup.y, cup.z) };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCupW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvCupW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCupW;\nuniform vec3 uCup;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (distance(vCupW.xz, uCup.xz) < ${r.toFixed(3)}) discard;`);
-  };
-  mat.customProgramCacheKey = () => 'cupCut';
-  return mat;
-}
 
 let linerTex: THREE.CanvasTexture | null = null;
 /** Pared interior: tierra y raíces arriba, vaso blanco con sombra hacia el fondo. */
@@ -101,9 +85,11 @@ export function Cup({ layout, theme, holeNumber, shadows }: { layout: HoleLayout
   const built = useMemo(() => {
     const liner = new THREE.MeshStandardMaterial({ map: linerTexture(), side: THREE.BackSide, roughness: 0.85 });
     const bottom = new THREE.MeshStandardMaterial({ color: '#2b2b29', roughness: 1 });
+    const face = flagTexture(theme.flag, holeNumber, neon);
+    // en neón brilla la tela pero no el disco del número, para que se lea
     const front = new THREE.MeshStandardMaterial({
-      map: flagTexture(theme.flag, holeNumber, neon), side: THREE.FrontSide, roughness: 0.75,
-      emissive: neon ? theme.flag : '#000000', emissiveIntensity: neon ? 0.9 : 0,
+      map: face, side: THREE.FrontSide, roughness: 0.75,
+      emissive: neon ? '#ffffff' : '#000000', emissiveMap: neon ? face : null, emissiveIntensity: neon ? 0.55 : 0,
     });
     const backMap = front.map!.clone();
     backMap.wrapS = THREE.RepeatWrapping;
@@ -112,6 +98,7 @@ export function Cup({ layout, theme, holeNumber, shadows }: { layout: HoleLayout
     backMap.needsUpdate = true;
     const back = front.clone();
     back.map = backMap;
+    if (neon) back.emissiveMap = backMap;
     back.side = THREE.BackSide;
     const cloth = new THREE.PlaneGeometry(FW, FH, 20, 8);
     cloth.translate(FW / 2, 0, 0);

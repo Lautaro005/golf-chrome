@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { play } from '../audio/sfx';
 import { BALL_STYLES } from '../game/balls';
 import { PLAYER_COLORS } from '../game/constants';
+import { t } from '../i18n';
+import { ballName } from '../i18n/game';
 import { ballThumb } from '../render/ballTextures';
 import { useApp } from '../state/store';
 import { Icon } from './icons';
@@ -79,13 +81,13 @@ export function Carousel({ children, selected, label, className }: { children: R
   };
   return (
     <div className={'carousel' + (className ? ' ' + className : '') + (edges.start ? ' at-start' : '') + (edges.end ? ' at-end' : '')}>
-      <button type="button" className="carousel-arrow prev" onClick={() => page(-1)} disabled={edges.start} aria-label={`${label}: anteriores`} tabIndex={-1}>
+      <button type="button" className="carousel-arrow prev" onClick={() => page(-1)} disabled={edges.start} aria-label={t(`${label}: anteriores`, `${label}: previous`)} tabIndex={-1}>
         <Icon name="left" size={18} />
       </button>
       <div className="carousel-track" ref={track} onScroll={update} role="group" aria-label={label}>
         {children}
       </div>
-      <button type="button" className="carousel-arrow next" onClick={() => page(1)} disabled={edges.end} aria-label={`${label}: siguientes`} tabIndex={-1}>
+      <button type="button" className="carousel-arrow next" onClick={() => page(1)} disabled={edges.end} aria-label={t(`${label}: siguientes`, `${label}: next`)} tabIndex={-1}>
         <Icon name="right" size={18} />
       </button>
     </div>
@@ -100,15 +102,15 @@ export function BallCarousel({ value, onChange }: { value: string; onChange: (id
     onChange(BALL_STYLES[i].id);
   };
   return (
-    <Carousel label="Pelotas" selected={idx} className="ball-carousel">
+    <Carousel label={t('Pelotas', 'Balls')} selected={idx} className="ball-carousel">
       {BALL_STYLES.map((b, i) => (
         <button
           key={b.id}
           type="button"
           role="radio"
           aria-checked={i === idx}
-          aria-label={b.name}
-          title={b.name}
+          aria-label={ballName(b.id)}
+          title={ballName(b.id)}
           tabIndex={i === idx ? 0 : -1}
           className={'ball-chip' + (i === idx ? ' selected' : '')}
           onClick={() => pick(i)}
@@ -128,10 +130,6 @@ export function BallCarousel({ value, onChange }: { value: string; onChange: (id
   );
 }
 
-export function ballName(id: string): string {
-  return BALL_STYLES.find((b) => b.id === id)?.name ?? '';
-}
-
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -148,7 +146,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className={'modal panel' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Cerrar">
+          <button className="icon-btn" onClick={onClose} aria-label={t('Cerrar', 'Close')}>
             ✕
           </button>
         </div>
@@ -162,9 +160,9 @@ export function Toasts() {
   const toasts = useApp((s) => s.toasts);
   return (
     <div className="toasts" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}${t.big ? ' big' : ''}`}>
-          {t.text}
+      {toasts.map((x) => (
+        <div key={x.id} className={`toast ${x.kind}${x.big ? ' big' : ''}`}>
+          {x.text}
         </div>
       ))}
     </div>

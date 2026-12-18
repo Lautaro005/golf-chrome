@@ -33,6 +33,42 @@ function dimples(g: CanvasRenderingContext2D, color: string, alpha: number) {
   g.globalAlpha = 1;
 }
 
+let dimpleTex: THREE.DataTexture | null = null;
+/** Relieve de los hoyuelos (mapa de normales), con la misma grilla que `dimples`. */
+export function dimpleNormals(): THREE.DataTexture {
+  if (dimpleTex) return dimpleTex;
+  const w = 1024;
+  const h = 512;
+  const data = new Uint8Array(w * h * 4);
+  const ROWS = 16;
+  for (let y = 0; y < h; y++) {
+    const row = Math.floor((y / h) * ROWS);
+    const lat = Math.abs((row + 0.5) / ROWS - 0.5) * Math.PI;
+    const count = Math.max(6, Math.round(32 * Math.cos(lat)));
+    const dy = ((y / h) * ROWS - row - 0.5) * 2;
+    for (let x = 0; x < w; x++) {
+      const u = (x / w) * count - (row % 2) * 0.5;
+      const dx = (u - Math.round(u)) * 2;
+      const d = Math.hypot(dx, dy) / 0.84;
+      const k = d < 1 ? Math.sin(d * Math.PI) * 0.6 : 0;
+      const i = (y * w + x) * 4;
+      // DataTexture: la primera fila es v = 0 (abajo); la grilla es simétrica
+      data[i] = 128 + (d > 0 ? (dx / (d * 0.84)) * k * 127 : 0);
+      data[i + 1] = 128 + (d > 0 ? (dy / (d * 0.84)) * k * 127 : 0);
+      data[i + 2] = 255 * Math.sqrt(Math.max(0, 1 - k * k)) * 0.5 + 127;
+      data[i + 3] = 255;
+    }
+  }
+  dimpleTex = new THREE.DataTexture(data, w, h);
+  dimpleTex.wrapS = THREE.RepeatWrapping;
+  dimpleTex.magFilter = THREE.LinearFilter;
+  dimpleTex.minFilter = THREE.LinearMipmapLinearFilter;
+  dimpleTex.generateMipmaps = true;
+  dimpleTex.anisotropy = 4;
+  dimpleTex.needsUpdate = true;
+  return dimpleTex;
+}
+
 function paint(id: string, g: CanvasRenderingContext2D, e: CanvasRenderingContext2D | null) {
   const r = rng(id.length * 97 + id.charCodeAt(0));
   switch (id) {
