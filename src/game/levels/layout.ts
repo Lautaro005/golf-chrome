@@ -2,6 +2,9 @@
 // No depende de three.js ni de Rapier: lo usan la física (host), el render y los tests.
 
 import { GRID, PHYS } from '../constants';
+import {
+  flumeCurve, type BombsDef, type BoulderDef, type CannonDef, type ColumnDef, type FlumeDef, type GeyserDef, type P3, type PendulumDef, type Pulse, type TurntableDef,
+} from './obstacles';
 import type { Dir, EntityDef, HoleDef } from './types';
 
 export type CellKind = 'void' | 'drop' | 'solid';
@@ -30,7 +33,9 @@ export interface SpinnerDef { x: number; z: number; y: number; length: number; s
 export interface SliderDef { ax: number; az: number; bx: number; bz: number; y: number; size: [number, number, number]; period: number; phase: number }
 export interface RoundDef { x: number; z: number; y: number; r: number }
 export interface PortalLink { from: { x: number; z: number; y: number }; to: { x: number; z: number; y: number }; exit?: Dir; key: 'P' | 'Q' }
-export interface ForceZone { dir: Dir; strength: number }
+export interface ForceZone { dir: Dir; strength: number; pulse?: Pulse }
+/** Atajo del grafo: de estas celdas se llega volando o deslizando a `to`. */
+export interface Link { from: number[]; to: number }
 
 export interface HoleLayout {
   def: HoleDef;
@@ -45,6 +50,17 @@ export interface HoleLayout {
   spinners: SpinnerDef[];
   sliders: SliderDef[];
   forces: ForceZone[];
+  geysers: GeyserDef[];
+  pendulums: PendulumDef[];
+  boulders: BoulderDef[];
+  /** Cuevas de las rocas (macizas). */
+  caves: RoundDef[];
+  cannons: CannonDef[];
+  flumes: FlumeDef[];
+  columns: ColumnDef[];
+  turntables: TurntableDef[];
+  bombs: BombsDef[];
+  links: Link[];
   minY: number;
   maxY: number;
   warnings: string[];
@@ -251,6 +267,7 @@ export function parseHole(def: HoleDef): HoleLayout {
     start: { x: 0, y: 0, z: 0 },
     cup: { x: 0, y: 0, z: 0 },
     bumpers: [], posts: [], portals: [], spinners: [], sliders: [], forces: [],
+    geysers: [], pendulums: [], boulders: [], caves: [], cannons: [], flumes: [], columns: [], turntables: [], bombs: [], links: [],
     minY: Infinity, maxY: -Infinity,
     warnings,
   };
@@ -308,6 +325,17 @@ export function parseHole(def: HoleDef): HoleLayout {
   }
 
   // entidades
+  const spot = (m: string, what: string): (P3 & { cells: number[] }) | null => {
+    const mc = markerCells(m);
+    if (!mc.length) {
+      warnings.push(`${what} sin marcador '${m}'`);
+      return null;
+    }
+    const p = centroidOf(mc);
+    return { x: p.x, z: p.z, y: gy(p.x, p.z), cells: mc.map((c) => c.z * w + c.x) };
+  };
+  const at = ({ x, y, z }: P3): P3 => ({ x, y, z });
+  const link = (from: { cells: number[] }, to: P3) => layout.links.push({ from: from.cells, to: Math.floor(to.z) * w + Math.floor(to.x) });
   (def.entities ?? []).forEach((e: EntityDef) => {
     if (e.type === 'spinner') {
       const mc = markerCells(e.at);
@@ -325,16 +353,64 @@ export function parseHole(def: HoleDef): HoleLayout {
       const mc = markerCells(e.cells);
       if (!mc.length) { warnings.push(`force sin marcador '${e.cells}'`); return; }
       const idx = layout.forces.length;
-      layout.forces.push({ dir: e.dir, strength: e.strength });
+      layout.forces.push({ dir: e.dir, strength: e.strength, pulse: e.pulse && { phase: 0, ...e.pulse } });
       for (const c of mc) {
         c.force = idx;
-        if (c.surface === 'grass') c.surface = 'force';
+        if (c.surface === 'grass' && !e.pulse) c.surface = 'force';
       }
     } else if (e.type === 'bumper') {
       const mc = markerCells(e.at);
       if (!mc.length) { warnings.push(`bumper sin marcador '${e.at}'`); return; }
       const p = centroidOf(mc);
       layout.bumpers.push({ x: p.x, z: p.z, y: gy(p.x, p.z), r: e.radius ?? 0.6 });
+    } else if (e.type === 'geyser') {
+      const p = spot(e.at, 'geyser');
+      const to = e.to ? spot(e.to, 'geyser') : undefined;
+      if (!p || to === null) return;
+      layout.geysers.push({ ...at(p), r: e.radius ?? 0.85, period: e.period, phase: e.phase ?? 0, target: to && at(to), flight: e.flight ?? 1.5 });
+      if (to) link(p, to);
+    } else if (e.type === 'pendulum') {
+      const p = spot(e.at, 'pendulum');
+      if (p) layout.pendulums.push({ ...at(p), ax: e.axis, span: e.span, length: e.length ?? 3.6, r: e.radius ?? 0.55, period: e.period, phase: e.phase ?? 0 });
+    } else if (e.type === 'boulder') {
+      const a = spot(e.from, 'boulder');
+      const b = spot(e.to, 'boulder');
+      if (!a || !b) return;
+      const r = e.radius ?? 0.62;
+      const n = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.z - a.z) * 2));
+      const ys = Array.from({ length: n + 1 }, (_, i) => gy(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n));
+      layout.boulders.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, ys, r, period: e.period, count: e.count ?? 1, phase: e.phase ?? 0 });
+      layout.caves.push({ ...at(a), r: r + 0.3 }, { ...at(b), r: r + 0.3 });
+    } else if (e.type === 'cannon') {
+      const p = spot(e.at, 'cannon');
+      const to = spot(e.to, 'cannon');
+      if (!p || !to) return;
+      layout.cannons.push({ ...at(p), target: at(to), flight: e.flight ?? 1.7 });
+      link(p, to);
+    } else if (e.type === 'flume') {
+      const p = spot(e.at, 'flume');
+      const to = spot(e.to, 'flume');
+      if (!p || !to) return;
+      const via = e.via.map(([x, z, l]) => ({ x, y: l * GRID.levelH, z }));
+      const pts = flumeCurve([at(p), ...via, at(to)]);
+      if (pts.some((c) => c.x < -6 || c.z < -6 || c.x > w + 6 || c.z > d + 6)) warnings.push('un tobogán se va lejos del mapa (revisar `via`)');
+      layout.flumes.push({ from: at(p), to: at(to), pts, step: 0.25, speed: e.speed ?? 11 });
+      link(p, to);
+    } else if (e.type === 'columns') {
+      const mc = markerCells(e.cells);
+      if (!mc.length) { warnings.push(`columns sin marcador '${e.cells}'`); return; }
+      for (const c of mc) {
+        const x = c.x + 0.5;
+        const z = c.z + 0.5;
+        const far = Math.abs(c.x - mc[0].x) + Math.abs(c.z - mc[0].z);
+        layout.columns.push({ x, z, y: gy(x, z), period: e.period, phase: (e.phase ?? 0) - far * (e.wave ?? 0) });
+      }
+    } else if (e.type === 'turntable') {
+      const p = spot(e.at, 'turntable');
+      if (p) layout.turntables.push({ ...at(p), r: e.radius, speed: e.speed });
+    } else if (e.type === 'bombs') {
+      const targets = e.at.map((m) => spot(m, 'bombs')).filter((p) => !!p).map(at);
+      if (targets.length) layout.bombs.push({ targets, period: e.period, phase: e.phase ?? 0, r: e.radius ?? 1.7 });
     }
   });
 

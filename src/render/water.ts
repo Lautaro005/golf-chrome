@@ -9,7 +9,7 @@ import type { ThemePalette } from './theme';
 
 let waves: THREE.DataTexture | null = null;
 /** Relieve de ondas que se repite sin costuras (suma de ondas en direcciones enteras). */
-function waveNormals(): THREE.DataTexture {
+export function waveNormals(): THREE.DataTexture {
   if (waves) return waves;
   const N = 256;
   const dirs: [number, number, number, number][] = [];

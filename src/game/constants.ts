@@ -94,7 +94,7 @@ export const RULES = {
 };
 
 export const NET = {
-  protocol: 3,
+  protocol: 4,
   appId: 'golf-chrome.game/v1',
   /** Snapshots por segundo enviados a la red. */
   snapRate: 20,

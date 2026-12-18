@@ -12,8 +12,8 @@ import { GLSL_NOISE } from './surface';
 import type { ThemePalette } from './theme';
 
 /** Dirección hacia el sol (de la cancha al sol). */
-export function sunDirection(theme: ThemePalette): THREE.Vector3 {
-  const el = THREE.MathUtils.degToRad(theme.light.elevation);
+export function sunDirection(theme: ThemePalette, elevation = theme.light.elevation): THREE.Vector3 {
+  const el = THREE.MathUtils.degToRad(elevation);
   const az = THREE.MathUtils.degToRad(theme.light.azimuth);
   return new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
 }
@@ -90,7 +90,7 @@ vec3 skyColor(vec3 d){
 }`;
 
 function skyMaterial(theme: ThemePalette, tex: THREE.Texture | null, env: boolean) {
-  const sun = sunDirection(theme);
+  const sun = sunDirection(theme, theme.light.disc);
   const fog = new THREE.Color(...theme.fog.color);
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: !env, fog: false, toneMapped: !env,

@@ -4,7 +4,6 @@
 import { useFrame } from './active';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GRID } from '../game/constants';
 import type { HoleGeometry, MeshData } from '../game/levels/geometry';
 import { sliderPos, spinnerAngle, SPINNER_DIMS, type Cell, type HoleLayout, type Surface } from '../game/levels/layout';
@@ -12,10 +11,9 @@ import { useSurfs, type Surf, type SurfName } from './assets';
 import { buildCourseMask } from './courseMask';
 import { Cup } from './Cup';
 import { Mushrooms } from './mushroom';
-import { cellDecalGeometry, dirTurns, railsGeometry, rockSkirt, toGeometry } from './meshUtils';
+import { cellDecalGeometry, dirTurns, railsGeometry, rockGeometry, rockSkirt, toGeometry } from './meshUtils';
 import type { Quality } from './quality';
 import { barrelCactusGeometry, cactusTexture } from './scenery/flora';
-import { fbm2 } from './scenery/noise';
 import { mergeGeos } from './scenery/util';
 import { surfaceMaterial, type SurfaceOptions } from './surface';
 import {
@@ -24,6 +22,8 @@ import {
 } from './textures';
 import { courseSurfs, type SurfaceLook, type ThemePalette } from './theme';
 import { shellMaterial, TurfFringe, TurfShells } from './turf';
+import { lavaMaterial } from './lava';
+import { Obstacles } from './Obstacles';
 import { waterMaterial } from './water';
 
 interface Props {
@@ -37,7 +37,7 @@ interface Props {
   holeNumber?: number;
 }
 
-type Surfs = Record<SurfName, Surf>;
+export type Surfs = Record<SurfName, Surf>;
 
 /** Nieve sobre lo que mira hacia arriba, en los mapas de montaña. */
 const SNOW_TOP: SurfaceOptions['snow'] = { up: [0.45, 0.75] };
@@ -108,7 +108,7 @@ export function CourseView({ layout, geo, theme, getTime, q, seed = 1, holeNumbe
     const strips = neon ? railStrips(geo) : null;
     // agua: una lámina por celda
     const waterCells = layout.cells.filter((c) => c.kind === 'solid' && c.surface === 'water');
-    const water = waterCells.length ? { geometry: cellDecalGeometry(waterCells, GRID.waterDepth + GRID.waterSurface, undefined, 0), ...waterMaterial(theme, mask, q) } : null;
+    const water = waterCells.length ? { geometry: cellDecalGeometry(waterCells, GRID.waterDepth + GRID.waterSurface, undefined, 0), ...(theme.lava ? lavaMaterial(surfs.lava, q, { scale: 3.6, melt: 0.62, mask }) : waterMaterial(theme, mask, q)) } : null;
     // pasto 3D: capas finas sobre las celdas de pasto
     let shells: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
     if (q.turfShells && !neon)
@@ -162,6 +162,7 @@ export function CourseView({ layout, geo, theme, getTime, q, seed = 1, holeNumbe
       <Portals layout={layout} theme={theme} />
       <Spinners layout={layout} theme={theme} getTime={getTime} surfs={surfs} q={q} />
       <Sliders layout={layout} theme={theme} getTime={getTime} surfs={surfs} q={q} />
+      <Obstacles layout={layout} theme={theme} getTime={getTime} surfs={surfs} q={q} />
     </group>
   );
 }
@@ -234,42 +235,46 @@ function RailPosts({ points, theme, surfs, q }: { points: [number, number, numbe
   return mesh ? <primitive object={mesh} /> : null;
 }
 
-/** Roca irregular: esfera deformada con ruido, base chata apoyada en el piso. */
-function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
-  const base = new THREE.IcosahedronGeometry(1, detail);
-  base.deleteAttribute('normal');
-  base.deleteAttribute('uv');
-  const g = mergeVertices(base);
-  const pos = g.getAttribute('position');
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n = fbm2(v.x * 1.6 + v.y * 1.1 + seed * 7.3, v.z * 1.6 - v.y * 0.9 + seed * 3.1, 4);
-    // facetas grandes: se aplana hacia unas pocas direcciones, como piedra partida
-    const facet = Math.max(Math.abs(v.x), Math.abs(v.z), Math.abs(v.y) * 1.1);
-    v.multiplyScalar((0.78 + n * 0.5) * (1 / (0.55 + facet * 0.5)) * 0.95);
-    if (v.y < -0.2) v.y = -0.2 + (v.y + 0.2) * 0.3;
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 /** Topes que rebotan: hongos, cactus bola o rocas nevadas según el mapa. */
 function Bumpers({ layout, theme, surfs, q }: { layout: HoleLayout; theme: ThemePalette; surfs: Surfs; q: Quality }) {
   if (!layout.bumpers.length) return null;
   if (theme.bumperStyle === 'mushroom') return <Mushrooms layout={layout} theme={theme} q={q} />;
-  return theme.bumperStyle === 'rock' ? <RockBumpers layout={layout} surfs={surfs} q={q} /> : <CactusBumpers layout={layout} theme={theme} q={q} />;
+  return theme.bumperStyle === 'rock' ? <RockBumpers layout={layout} theme={theme} surfs={surfs} q={q} /> : <CactusBumpers layout={layout} theme={theme} q={q} />;
 }
 
-function RockBumpers({ layout, surfs, q }: { layout: HoleLayout; surfs: Surfs; q: Quality }) {
+/** Roca volcánica con grietas al rojo (los topes que rebotan en el volcán). */
+export function hotRock(surfs: Surfs, q: Quality, glow = 1, space: 'world' | 'object' = 'world'): THREE.MeshStandardMaterial {
+  const m = surfaceMaterial({ surf: surfs.basalt, scale: 1.7, mode: 'tri', space, tint: '#5a4b42', tintMix: 1, macro: 0.4, emissive: '#ff5a14', emissiveIntensity: glow }, q);
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `{
+        // grietas: donde dos capas de ruido se cruzan
+        vec3 cp = vSP * 1.9;
+        float a = abs(sFbm(cp.xz + cp.y * .7) - .5), b = abs(sFbm(cp.zy * 1.1 + cp.x * .6 + 5.) - .5);
+        float crack = smoothstep(.045, .0, min(a, b)) * smoothstep(.2, .75, sNoise(cp.xy * .8 + cp.z) + .25);
+        totalEmissiveRadiance *= crack * 2.6;
+        diffuseColor.rgb *= 1. - crack * .7;
+      }`,
+    );
+  };
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => `hot|${key}`;
+  return m;
+}
+
+function RockBumpers({ layout, theme, surfs, q }: { layout: HoleLayout; theme: ThemePalette; surfs: Surfs; q: Quality }) {
   const shadows = q.shadowMap > 0;
   const rock = useMemo(
     () => ({
       geos: [1, 2, 3].map((k) => rockGeometry(k, q.cliffDetail > 1 ? 12 : 6)),
-      mat: surfaceMaterial({ surf: surfs.greyCliff, scale: 1.8, mode: 'tri', tint: '#7f8790', tintMix: 0.7, macro: 0.4, snow: { up: [0.35, 0.6] } }, q),
+      mat: theme.lava
+        ? hotRock(surfs, q)
+        : surfaceMaterial({ surf: surfs.greyCliff, scale: 1.8, mode: 'tri', tint: '#7f8790', tintMix: 0.7, macro: 0.4, snow: { up: [0.35, 0.6] } }, q),
     }),
-    [surfs, q],
+    [surfs, theme, q],
   );
   return (
     <>

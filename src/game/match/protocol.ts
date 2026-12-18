@@ -76,7 +76,7 @@ export const STATUS_FROM_CODE = ['rest', 'moving', 'oob', 'holed'] as const;
 export type GameEvent =
   | { type: 'shot'; slot: number; p: number }
   | { type: 'bounce'; slot: number; s: number }
-  | { type: 'bumper' | 'boost' | 'jump' | 'portal' | 'respawn'; slot: number }
+  | { type: 'bumper' | 'boost' | 'jump' | 'portal' | 'respawn' | 'geyser' | 'load' | 'fire' | 'flume' | 'blast'; slot: number }
   | { type: 'oob'; slot: number; water: boolean }
   | { type: 'holed'; slot: number; strokes: number; par: number }
   | { type: 'maxed'; slot: number }

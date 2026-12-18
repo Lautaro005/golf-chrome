@@ -35,6 +35,7 @@ const SHOWCASE: Record<string, number[]> = {
   bosque: [6, 13, 0],
   desierto: [2, 10, 7],
   cumbres: [0, 13],
+  volcan: [12, 1, 0],
 };
 
 /** Cada cuánto cambia el fondo (ms) y cuánto dura el fundido. */

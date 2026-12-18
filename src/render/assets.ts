@@ -14,6 +14,10 @@ import boulderA from '../assets/models/namaqualand_boulder_02.glb?url';
 import boulderB from '../assets/models/namaqualand_boulder_05.glb?url';
 import quiverTree from '../assets/models/quiver_tree_02.glb?url';
 import mossRocks from '../assets/models/rock_moss_set_01.glb?url';
+import barrel from '../assets/models/wooden_barrels_01.glb?url';
+import cannon from '../assets/models/cannon_01.glb?url';
+import chest from '../assets/models/treasure_chest.glb?url';
+import ship from '../assets/models/ship_pinnace.glb?url';
 import stump from '../assets/models/tree_stump_01.glb?url';
 
 const urls = (files: Record<string, string>) =>
@@ -48,12 +52,17 @@ export const SURF_MEAN = {
   sandstone: [0.3953, 0.3078, 0.2184],
   dunes: [0.2126, 0.1594, 0.1363],
   moon: [0.1956, 0.173, 0.1435],
+  basalt: [0.0141, 0.0109, 0.0083],
+  lavaWall: [0.0477, 0.038, 0.032],
+  bamboo: [0.2127, 0.1351, 0.0806],
+  palmBark: [0.3237, 0.2728, 0.2184],
+  lava: [0.1018, 0.0433, 0.0456],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type SurfName = keyof typeof SURF_MEAN;
 
 export type PlantName = 'fir' | 'fir2' | 'jac' | 'oak' | 'bush' | 'bush2' | 'meadow';
 
-export const MODELS = { deadTreeTrunk, fern, boulderA, boulderB, quiverTree, mossRocks, stump } as const;
+export const MODELS = { deadTreeTrunk, fern, boulderA, boulderB, quiverTree, mossRocks, stump, barrel, cannon, chest, ship } as const;
 export type ModelName = keyof typeof MODELS;
 
 /** Promesa que anota su resultado: `use()` lo lee en el momento, sin suspender un instante. */
@@ -179,6 +188,17 @@ export function useModel(name: ModelName): GLTF {
   return use(loadModel(name));
 }
 
+/** Los modelos vienen con posiciones en enteros (pesan menos): se pasan a float para poder transformarlos. */
+function floats(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (a.array instanceof Float32Array && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  return g;
+}
+
 /** Todas las mallas de un modelo (con su transformación horneada) para usar en InstancedMesh. */
 export function modelParts(gltf: GLTF): { geometry: THREE.BufferGeometry; material: THREE.Material }[] {
   const out: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
@@ -186,7 +206,7 @@ export function modelParts(gltf: GLTF): { geometry: THREE.BufferGeometry; materi
   gltf.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const g = m.geometry.clone();
+    const g = floats(m.geometry.clone());
     g.applyMatrix4(m.matrixWorld);
     out.push({ geometry: g, material: m.material as THREE.Material });
   });
@@ -199,6 +219,7 @@ const THEME_ASSETS: Record<ThemeId, { surfs: SurfName[]; plants: PlantName[]; mo
   bosque: { surfs: ['turf', 'forestFloor', 'bunkerSand', 'ice', 'pebbles', 'mossyWall', 'mossyRock', 'meadow', 'bark'], plants: ['fir', 'fir2', 'oak', 'bush', 'meadow'], models: ['fern', 'mossRocks', 'stump', 'deadTreeTrunk'] },
   desierto: { surfs: ['turf', 'dunes', 'bunkerSand', 'ice', 'pebbles', 'sandstone', 'redCliff', 'greyPlanks'], plants: ['bush2', 'meadow'], models: ['quiverTree', 'boulderA', 'boulderB', 'deadTreeTrunk'] },
   cumbres: { surfs: ['turf', 'snow', 'ice', 'pebbles', 'greyCliff', 'bark'], plants: ['fir', 'fir2'], models: ['boulderA', 'boulderB', 'deadTreeTrunk'] },
+  volcan: { surfs: ['turf', 'bunkerSand', 'basalt', 'lavaWall', 'bamboo', 'palmBark', 'lava', 'planks', 'bark', 'greyCliff'], plants: ['bush', 'meadow'], models: ['cannon', 'barrel', 'chest', 'ship', 'boulderA', 'boulderB', 'fern', 'deadTreeTrunk'] },
 };
 
 /** Todo lo que baja un tema, para esperar a que esté (pantalla de carga) o mostrar el avance. */

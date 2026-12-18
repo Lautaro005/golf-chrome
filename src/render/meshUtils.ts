@@ -221,3 +221,43 @@ export function cellDecalGeometry(cells: Cell[], lift = 0.012, rotateUv?: (c: Ce
 export function dirTurns(dir: 'N' | 'E' | 'S' | 'W'): number {
   return { N: 0, E: 3, S: 2, W: 1 }[dir];
 }
+
+/** Roca irregular: esfera deformada con ruido, base chata apoyada en el piso. */
+export function rockGeometry(seed: number, detail: number): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(1, detail);
+  base.deleteAttribute('normal');
+  base.deleteAttribute('uv');
+  const g = mergeVertices(base);
+  const pos = g.getAttribute('position');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = fbm2(v.x * 1.6 + v.y * 1.1 + seed * 7.3, v.z * 1.6 - v.y * 0.9 + seed * 3.1, 4);
+    // facetas grandes: se aplana hacia unas pocas direcciones, como piedra partida
+    const facet = Math.max(Math.abs(v.x), Math.abs(v.z), Math.abs(v.y) * 1.1);
+    v.multiplyScalar((0.78 + n * 0.5) * (1 / (0.55 + facet * 0.5)) * 0.95);
+    if (v.y < -0.2) v.y = -0.2 + (v.y + 0.2) * 0.3;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Piedra redonda para rodar o colgar: esfera apenas despareja, radio ~1. */
+export function boulderGeometry(seed: number, detail: number): THREE.BufferGeometry {
+  const base = new THREE.IcosahedronGeometry(1, detail);
+  base.deleteAttribute('normal');
+  base.deleteAttribute('uv');
+  const g = mergeVertices(base);
+  const pos = g.getAttribute('position');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const a = fbm2(v.x * 2.1 + v.y * 1.7 + seed * 5.1, v.z * 2.1 - v.y * 1.3 + seed * 2.9, 4);
+    const chip = Math.max(0, fbm2(v.x * 1.3 - v.y + seed, v.z * 1.3 + v.y * 0.8, 2) - 0.6);
+    v.multiplyScalar(0.93 + a * 0.14 - chip * 0.35);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}

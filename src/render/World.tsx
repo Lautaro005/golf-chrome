@@ -15,6 +15,7 @@ import { CumbresScenery } from './scenery/Cumbres';
 import { DesiertoScenery } from './scenery/Desierto';
 import { OrbitaScenery } from './scenery/Orbita';
 import { ValleScenery } from './scenery/Valle';
+import { VolcanScenery } from './scenery/Volcan';
 import { Sky, Sun } from './sky';
 import type { ThemePalette } from './theme';
 
@@ -78,5 +79,7 @@ function Scenery({ layout, theme, seed, q }: { layout: HoleLayout; theme: ThemeP
       return <DesiertoScenery layout={layout} groundY={groundY} seed={seed} q={q} />;
     case 'cumbres':
       return <CumbresScenery layout={layout} groundY={groundY} seed={seed} q={q} />;
+    case 'volcan':
+      return <VolcanScenery layout={layout} groundY={groundY} seed={seed} q={q} />;
   }
 }

@@ -77,6 +77,14 @@ const obstacles = (): [string, string, string][] => [
   ['spinner', t('Molinetes', 'Windmills'), t('Giran sin parar: esperá el hueco.', 'They never stop spinning: wait for the gap.')],
   ['slider', t('Bloques móviles', 'Moving blocks'), t('Van y vienen: medí el tiempo.', 'They slide back and forth: time it right.')],
   ['wind', t('Viento y cintas', 'Wind and belts'), t('Empujan la pelota mientras está encima.', 'They push the ball while it is on them.')],
+  ['cannon', t('Cañón', 'Cannon'), t('Entrá rodando: la mecha se prende sola y te tira hasta el aro blanco.', 'Roll in: the fuse lights itself and fires you to the white ring.')],
+  ['flume', t('Tobogán', 'Slide'), t('La pelota baja sola hasta la otra punta.', 'The ball rides it all the way to the other end.')],
+  ['geyser', t('Géiser', 'Geyser'), t('Burbujea y escupe. Con aro de color te lleva a otro lado; sin aro, te corre.', 'It bubbles, then blows. With a coloured ring it carries you somewhere; without one it just throws you off.')],
+  ['pendulum', t('Péndulo', 'Pendulum'), t('Una roca colgada que barre el paso: cruzá cuando se aleja.', 'A hanging rock that sweeps the path: cross as it swings away.')],
+  ['boulder', t('Rocas que ruedan', 'Rolling boulders'), t('Salen de una cueva y entran en otra, siempre al mismo ritmo.', 'They leave one cave and enter another, always on the same beat.')],
+  ['columns', t('Columnas de basalto', 'Basalt columns'), t('Suben y bajan. Se pasa cuando están al ras del piso.', 'They rise and fall. Cross while they are level with the ground.')],
+  ['disc', t('Disco giratorio', 'Spinning disc'), t('Arrastra la pelota para el lado que gira.', 'It drags the ball the way it spins.')],
+  ['bombs', t('Bombas de lava', 'Lava bombs'), t('Caen donde se prende el círculo rojo y empujan todo lo que esté cerca.', 'They land where the red ring lights up and push everything nearby.')],
 ];
 
 const rules = (): [string, string][] => [

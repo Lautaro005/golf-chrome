@@ -2,8 +2,8 @@
 
 export type Dir = 'N' | 'E' | 'S' | 'W';
 /** 'tutorial' es el hoyo guiado: no aparece en la lista de mapas. */
-export type CourseId = 'valle' | 'orbita' | 'bosque' | 'desierto' | 'cumbres' | 'tutorial';
-export type ThemeId = 'valle' | 'orbita' | 'bosque' | 'desierto' | 'cumbres';
+export type CourseId = 'valle' | 'orbita' | 'bosque' | 'desierto' | 'cumbres' | 'volcan' | 'tutorial';
+export type ThemeId = 'valle' | 'orbita' | 'bosque' | 'desierto' | 'cumbres' | 'volcan';
 
 /**
  * Entidades extra que no entran en un carácter del mapa. Se ubican con "marcadores":
@@ -41,10 +41,85 @@ export type EntityDef =
       dir: Dir;
       /** Aceleración (u/s²). */
       strength: number;
+      /** Chorro intermitente (vapor): sopla `on` segundos cada `period`. */
+      pulse?: { period: number; on: number; phase?: number };
     }
   | {
       type: 'bumper';
       at: string;
+      radius?: number;
+    }
+  | {
+      type: 'geyser';
+      at: string;
+      /** Cada cuánto escupe (s). */
+      period: number;
+      phase?: number;
+      radius?: number;
+      /** Marcador donde cae la pelota. Sin esto sólo la levanta y la corre. */
+      to?: string;
+      /** Segundos de vuelo hasta `to`. */
+      flight?: number;
+    }
+  | {
+      type: 'pendulum';
+      at: string;
+      /** Eje en el que se balancea (el ancho del paso). */
+      axis: 'x' | 'z';
+      /** Distancia entre las patas del pórtico. */
+      span: number;
+      period: number;
+      phase?: number;
+      radius?: number;
+      length?: number;
+    }
+  | {
+      type: 'boulder';
+      /** Cuevas de donde sale y adonde llega. */
+      from: string;
+      to: string;
+      /** Segundos que tarda en cruzar. */
+      period: number;
+      count?: number;
+      phase?: number;
+      radius?: number;
+    }
+  | {
+      type: 'cannon';
+      at: string;
+      to: string;
+      flight?: number;
+    }
+  | {
+      type: 'flume';
+      at: string;
+      to: string;
+      /** Puntos intermedios [x, z, nivel] en coordenadas del mapa. */
+      via: [number, number, number][];
+      speed?: number;
+    }
+  | {
+      type: 'columns';
+      /** Cada celda con este marcador es una columna. */
+      cells: string;
+      period: number;
+      phase?: number;
+      /** Atraso (s) por celda de distancia a la primera: hace una ola. */
+      wave?: number;
+    }
+  | {
+      type: 'turntable';
+      at: string;
+      radius: number;
+      /** rad/s; negativo = al revés. */
+      speed: number;
+    }
+  | {
+      type: 'bombs';
+      /** Marcadores donde cae una bomba, por turno. */
+      at: string[];
+      period: number;
+      phase?: number;
       radius?: number;
     };
 
