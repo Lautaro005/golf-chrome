@@ -1,7 +1,7 @@
 // Escenario "Cumbres Nevadas": la cancha es una meseta de roca en un valle nevado, con pinos
 // cargados de nieve y rocas, una cordillera alrededor y nieve que cae.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from '../active';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { HoleLayout } from '../../game/levels/layout';

@@ -33,15 +33,16 @@ kbd {
 }
 
 /* ---------- fondos 3D */
-.menu-backdrop, .game-canvas { position: fixed; inset: 0; }
-.menu-backdrop { z-index: 0; background: radial-gradient(circle at 50% 30%, #23336e, #0b1026 70%); }
-.menu-backdrop::after {
+.stage, .game-input { position: fixed; inset: 0; z-index: 0; }
+.stage { background: #0b1026; }
+.stage::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(8, 12, 30, 0) 70%, rgba(8, 12, 30, 0.35));
 }
-.menu-backdrop-fade { position: absolute; inset: 0; background: #0b1026; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; z-index: 1; }
-.menu-backdrop-fade.on { opacity: 1; }
-.game-canvas { z-index: 0; touch-action: none; cursor: crosshair; }
+.stage.playing::after, .stage.playing .stage-fade { display: none; }
+.stage-fade { position: absolute; inset: 0; background: #0b1026; opacity: 0; transition: opacity 0.45s ease; pointer-events: none; z-index: 3; }
+.stage-fade.on { opacity: 1; }
+.game-input { touch-action: none; cursor: crosshair; }
 
 /* ---------- paneles y botones */
 .panel {
@@ -218,7 +219,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-head h3 { font-size: 1.05rem; }
 .course-carousel .course-card { width: 196px; }
-.course-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+/* "Todos los mapas": ocupa el mismo panel y la lista se desplaza adentro, nunca fuera de la página */
+.show-maps { height: min(640px, calc(100dvh - 64px)); overflow: hidden; }
+.lobby-settings.show-maps { height: auto; max-height: calc(100dvh - 64px); }
+.all-maps { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; animation: mapsIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes mapsIn { from { opacity: 0; transform: translateX(18px); } }
+.course-gallery {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px -6px; padding: 4px 10px 8px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); grid-auto-rows: max-content; align-content: start; gap: 12px;
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
 .course-card {
   position: relative; text-align: left; border-radius: 14px; border: 2px solid transparent; overflow: hidden; padding: 0;
   background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; transition: border-color 0.15s, transform 0.15s;
@@ -227,8 +237,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .course-card.selected { border-color: var(--accent); }
 .course-card:disabled, .course-card.locked { cursor: default; }
 .course-card:disabled { opacity: 0.55; }
-.course-art { position: relative; height: 72px; }
-.course-card.big .course-art { height: 120px; }
+.course-art { position: relative; height: 72px; flex: none; }
+.course-card.big .course-art { height: 76px; }
 .course-check { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #062316; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
 .course-card.valle .course-art {
   background: radial-gradient(ellipse at 30% 110%, #62c25a 35%, transparent 36%), radial-gradient(ellipse at 75% 120%, #53b04c 40%, transparent 41%),
@@ -265,6 +275,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
     conic-gradient(from 135deg at 72% 8%, #6f7c90 0 90deg, transparent 0),
     radial-gradient(ellipse at 50% 125%, #eef4fb 40%, transparent 41%),
     linear-gradient(#2f6fc4, #b9d8f4);
+}
+.course-card.volcan .course-art {
+  background:
+    radial-gradient(ellipse at 52% 20%, rgba(255, 190, 90, 0.95) 5%, rgba(255, 106, 28, 0.55) 12%, transparent 30%),
+    radial-gradient(ellipse at 60% 2%, rgba(74, 54, 62, 0.9) 10%, transparent 34%),
+    linear-gradient(172deg, transparent 47%, #ff7a22 48% 50%, transparent 52%) 50% 100% / 22% 78% no-repeat,
+    conic-gradient(from 146deg at 52% 14%, #2b2023 0 68deg, transparent 0),
+    radial-gradient(ellipse at 12% 118%, #4f7d34 34%, transparent 35%),
+    radial-gradient(ellipse at 92% 124%, #3f6a2c 38%, transparent 39%),
+    linear-gradient(#5a3a6b 0%, #c2607a 45%, #ffb066 74%, #2d6b7c 75%, #1c4b5c);
 }
 .course-info { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .course-info span { font-size: 0.8rem; color: var(--muted); }
@@ -359,6 +379,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .ob-swatch.slider { background: #5e9e4a; }
 .ob-swatch.slider::after { content: ''; position: absolute; left: 8px; top: 14px; width: 20px; height: 18px; border-radius: 4px; background: #b98a5c; box-shadow: 10px 0 0 rgba(185, 138, 92, 0.35); }
 .ob-swatch.wind { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 10px, transparent 10px 16px) 0 14px / 100% 3px no-repeat, repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.55) 0 14px, transparent 14px 20px) 4px 26px / 100% 3px no-repeat, #6fa3c8; }
+.ob-swatch.cannon { background: radial-gradient(circle at 32% 76%, #6b4527 15%, #3a2415 17% 20%, transparent 21%), radial-gradient(circle at 84% 24%, #ffd36a 7%, #ff7a2c 12%, transparent 22%), #6a9a3c; }
+.ob-swatch.cannon::after { content: ''; position: absolute; left: 8px; top: 18px; width: 30px; height: 11px; border-radius: 7px 3px 3px 7px; background: linear-gradient(#5a5d63, #26282c); transform: rotate(-28deg); }
+.ob-swatch.flume { background: radial-gradient(circle at 100% 100%, transparent 38%, #a7783f 39% 43%, #8fd2d6 44% 60%, #a7783f 61% 65%, transparent 66%), #6a9a3c; }
+.ob-swatch.geyser { background: radial-gradient(ellipse at 50% 88%, #3c4a4c 16%, #6f6055 18% 28%, transparent 29%), radial-gradient(ellipse 22% 58% at 50% 42%, #fff 30%, rgba(255, 255, 255, 0.35) 70%, transparent), #6a9a3c; }
+.ob-swatch.pendulum { background: radial-gradient(circle at 66% 68%, #5c5048 19%, transparent 20%), linear-gradient(#7a5733, #7a5733) 0 6px / 100% 5px no-repeat, #6a9a3c; }
+.ob-swatch.pendulum::after { content: ''; position: absolute; left: 22px; top: 9px; width: 2px; height: 20px; background: #d8c08a; transform: rotate(-22deg); transform-origin: top; }
+.ob-swatch.boulder { background: radial-gradient(circle at 46% 44%, #8a7a6c 8%, #5c5048 30%, transparent 32%), linear-gradient(90deg, #2c2420 22%, transparent 23%), #6a9a3c; }
+.ob-swatch.columns { background: linear-gradient(90deg, #7d6e62 0 22%, transparent 0 26%, #6c5f55 0 48%, transparent 0 52%, #7d6e62 0 74%, transparent 0 78%, #6c5f55 0) 0 100% / 100% 46% no-repeat, linear-gradient(90deg, #8a7a6c 0 22%, transparent 0 52%, #8a7a6c 0 74%, transparent 0) 0 60% / 100% 46% no-repeat, #6a9a3c; }
+.ob-swatch.disc { background: radial-gradient(circle, #5d5046 10%, #9a8672 12% 34%, #5d5046 35% 38%, #9a8672 39% 56%, #4a3f37 57% 61%, transparent 62%), #6a9a3c; }
+.ob-swatch.bombs { background: radial-gradient(circle at 58% 34%, #ffe39a 8%, #ff7a2c 17%, transparent 30%), radial-gradient(ellipse at 42% 82%, transparent 22%, #ff3a1a 24% 29%, transparent 31%), #4a3f3a; }
 @media (max-width: 700px) {
   .tut-hero { grid-template-columns: 1fr; }
   .tut-hero-art { height: 84px; }

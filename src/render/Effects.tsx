@@ -10,6 +10,7 @@ import type { ClientController } from '../game/match/ClientController';
 import { RULES } from '../game/constants';
 import { scoreLabel } from '../game/match/scoring';
 import { useApp } from '../state/store';
+import { signal } from './signals';
 import { view } from './viewState';
 
 const MAX = 700;
@@ -36,6 +37,10 @@ function emit(p: Omit<P, 'life'> & { life?: number }) {
 const tmpC = new THREE.Color();
 
 export const fx = {
+  clear() {
+    pool.length = 0;
+    head = 0;
+  },
   confetti(x: number, y: number, z: number, n = 90) {
     const cols = ['#ff4d6d', '#ffd23f', '#3bceac', '#4d9de0', '#ffffff', '#c77dff', '#ff8c42'];
     for (let i = 0; i < n; i++) {
@@ -62,6 +67,16 @@ export const fx = {
       emit({ x, y: y + 0.05, z, vx: Math.cos(a) * s, vy: 1 + e * 3, vz: Math.sin(a) * s, max: 0.45 + Math.random() * 0.35, g: 5, drag: 2.5, size: 0.06, spin: 12, r: tmpC.r, gC: tmpC.g, b: tmpC.b });
     }
   },
+  /** Salpicadura de lava: gotas al rojo y algo de ceniza. */
+  embers(x: number, y: number, z: number) {
+    for (let i = 0; i < 54; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.5 + Math.random() * 2.4;
+      const ash = i % 5 === 0;
+      const h = Math.random();
+      emit({ x, y, z, vx: Math.cos(a) * s, vy: 2.5 + Math.random() * 4.5, vz: Math.sin(a) * s, max: 0.8 + Math.random() * 0.7, g: ash ? 3 : 10, drag: 0.7, size: ash ? 0.05 : 0.075, spin: 5, r: ash ? 0.08 : 1, gC: ash ? 0.07 : 0.18 + h * 0.45, b: ash ? 0.07 : 0.03 + h * 0.08 });
+    }
+  },
   dust(x: number, y: number, z: number) {
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -74,10 +89,7 @@ export function Particles() {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const o = useMemo(() => new THREE.Object3D(), []);
   const col = useMemo(() => new THREE.Color(), []);
-  useEffect(() => () => {
-    pool.length = 0;
-    head = 0;
-  }, []);
+  useEffect(() => fx.clear, []);
   useFrame((_, dtRaw) => {
     const m = mesh.current;
     if (!m) return;
@@ -127,7 +139,7 @@ function spatial(x: number, z: number): { gain: number; pan: number } {
 }
 
 /** Escucha los eventos de la partida: efectos visuales, sonidos y mensajes. */
-export function EventEffects({ client, cup, theme }: { client: ClientController; cup: { x: number; y: number; z: number }; theme: { boost: string; jump: string; portal: [string, string]; bumper: [string, string] } }) {
+export function EventEffects({ client, cup, theme }: { client: ClientController; cup: { x: number; y: number; z: number }; theme: { boost: string; jump: string; portal: [string, string]; bumper: [string, string]; lava?: boolean } }) {
   useEffect(() => {
     return client.onEvent((e) => {
       const me = client.me;
@@ -162,6 +174,25 @@ export function EventEffects({ client, cup, theme }: { client: ClientController;
             if (p2) fx.sparks(p2.x, p2.y, p2.z, theme.portal[1], 30, 2.6);
           }, 140);
           break;
+        case 'geyser':
+          play('geyser', sp.gain, sp.pan);
+          if (pos) fx.splash(pos.x, pos.y, pos.z);
+          break;
+        case 'load':
+          play('load', sp.gain, sp.pan);
+          if (pos) signal('load', pos.x, pos.z);
+          break;
+        case 'fire':
+          play('fire', sp.gain, sp.pan);
+          if (pos) signal('fire', pos.x, pos.z);
+          break;
+        case 'flume':
+          play('flume', sp.gain, sp.pan);
+          if (pos) fx.splash(pos.x, pos.y, pos.z);
+          break;
+        case 'blast':
+          play('blast', sp.gain, sp.pan);
+          break;
         case 'respawn':
           play('respawn', sp.gain * 0.8, sp.pan);
           setTimeout(() => {
@@ -171,12 +202,12 @@ export function EventEffects({ client, cup, theme }: { client: ClientController;
           break;
         case 'oob':
           if (e.water) {
-            play('splash', sp.gain, sp.pan);
-            if (pos) fx.splash(pos.x, Math.max(pos.y, -0.3), pos.z);
+            play(theme.lava ? 'geyser' : 'splash', sp.gain * (theme.lava ? 0.7 : 1), sp.pan);
+            if (pos) (theme.lava ? fx.embers : fx.splash)(pos.x, Math.max(pos.y, -0.3), pos.z);
           } else play('fall', sp.gain, sp.pan);
           if (isMe) {
             const extra = RULES.oobPenalty ? ` +${strokesText(RULES.oobPenalty)}` : t(' No suma golpe', ' No penalty');
-            toast((e.water ? t('¡Al agua!', 'Splash!') : t('¡Afuera!', 'Out of bounds!')) + extra, 'bad');
+            toast((e.water ? (theme.lava ? t('¡A la lava!', 'Into the lava!') : t('¡Al agua!', 'Splash!')) : t('¡Afuera!', 'Out of bounds!')) + extra, 'bad');
           }
           break;
         case 'holed': {

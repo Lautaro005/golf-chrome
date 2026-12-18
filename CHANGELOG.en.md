@@ -4,6 +4,30 @@ English version of `CHANGELOG.md`. Both files must list the same versions: the i
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-18
+
+### Added
+- New map **Volcano Island** (25 holes, par 7 to 9): a tropical island at sunset with an erupting volcano, a lava river running down to the sea, palm trees, torches, basalt columns and a ship at anchor. It is the longest map and the one with the most things to play with.
+- **Nine new obstacles**, each with its own animation, sound and explanation in "How to play" → Obstacles:
+  - **Cannon**: roll in, the fuse lights and it shoots you to the target.
+  - Bamboo **slide** with water: it takes you from one plateau to another.
+  - **Geyser**: it bubbles and then erupts. Some throw you somewhere else; the others push you aside.
+  - **Pendulum**: a hanging rock that sweeps the path.
+  - **Rolling boulders** that go from one cave to another.
+  - **Basalt columns** that rise and fall.
+  - **Turntable**: it drags you along while you are on it.
+  - **Lava bombs**: the red target on the floor shows where they will land.
+  - **Steam jets**: they push every now and then.
+- **Lava**: it works like water. You go back to the last safe spot with no extra stroke.
+- **Loading screen**: when you open the page, the game downloads and prepares everything while a ball rolls towards the hole, with tips. If your connection is slow, you can go in anyway.
+
+### Changed
+- **The menu backgrounds no longer stutter** when they change: they are ready after the loading screen (all six, or three on phones and in Low quality). When you create a room, the background shows the map you pick.
+- Matches use the same 3D scene as the menu, so they do not load again what is already there.
+- **Turning with A/D or the arrow keys is smoother**: a short tap moves just a little for fine aiming, holding speeds up gradually, and it slows down gently when you let go. The touch buttons turn the same way.
+- **"See all maps"** opens inside the same window, with the back arrow and the title, both when creating a room and in the lobby. It no longer runs off the page.
+- Protocol version 4: 0.1.4 rooms do not mix with earlier versions.
+
 ## [0.1.3] - 2026-12-17
 
 ### Added

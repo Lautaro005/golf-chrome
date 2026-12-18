@@ -9,7 +9,7 @@ import type { ClientController } from '../game/match/ClientController';
 import { getCell, groundY, type HoleLayout } from '../game/levels/layout';
 import { initialAim, shortestPath } from '../game/levels/pathfind';
 import { useApp } from '../state/store';
-import { stepKeyAim, view, yawFromDir } from './viewState';
+import { stepKeyAim, stepTurn, view, yawFromDir } from './viewState';
 
 const tmp = new THREE.Vector3();
 
@@ -92,14 +92,10 @@ export function CameraRig({ client, layout, holeKey }: { client: ClientControlle
     const cur = room.cur[me.id];
     const done = !!cur?.done;
 
-    // rotación con teclado
-    const rot = (view.keys.has('ArrowLeft') || view.keys.has('KeyA') ? 1 : 0) - (view.keys.has('ArrowRight') || view.keys.has('KeyD') ? 1 : 0);
-    if (rot) view.yaw += rot * 1.9 * dt * useApp.getState().prefs.sensitivity;
     // con Espacio apretado, W/S manejan la potencia en vez de inclinar la cámara
     const keyAim = view.aim.charging && view.aim.source === 'key';
     if (keyAim) stepKeyAim(dt);
-    const tilt = keyAim ? 0 : (view.keys.has('ArrowUp') || view.keys.has('KeyW') ? 1 : 0) - (view.keys.has('ArrowDown') || view.keys.has('KeyS') ? 1 : 0);
-    if (tilt) view.pitch = Math.min(1.35, Math.max(0.08, view.pitch - tilt * 0.9 * dt));
+    stepTurn(dt, useApp.getState().prefs.sensitivity, !keyAim);
 
     // ¿a quién seguimos?
     let slot = me.slot;

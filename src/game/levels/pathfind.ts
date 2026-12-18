@@ -42,6 +42,9 @@ export function neighbors(layout: HoleLayout, c: Cell): Cell[] {
     const out2 = layout.cells.filter((x) => x.portal === c.portal!.toLowerCase());
     out.push(...out2);
   }
+  // cañones, toboganes y géiseres que lanzan a otro lado
+  const here = c.z * layout.w + c.x;
+  for (const l of layout.links) if (l.from.includes(here)) out.push(layout.cells[l.to]);
   // salto: alcanza la primera celda transitable en cada dirección (hasta 7 celdas)
   if (c.surface === 'jump') {
     const base = Math.max(...c.corners);

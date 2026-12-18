@@ -68,7 +68,7 @@ function controls(device: InputKind): [string, string][] {
 const obstacles = (): [string, string, string][] => [
   ['sand', t('Arena', 'Sand'), t('Frena muchísimo: pegale fuerte.', 'Slows you down a lot: hit it hard.')],
   ['ice', t('Hielo', 'Ice'), t('Casi no frena: tirá suave.', 'Barely slows you down: shoot softly.')],
-  ['water', t('Agua y vacío', 'Water and void'), t('Volvés al último lugar seguro, sin golpe de castigo.', 'You go back to the last safe spot, with no penalty.')],
+  ['water', t('Agua, lava y vacío', 'Water, lava and void'), t('Volvés al último lugar seguro, sin golpe de castigo.', 'You go back to the last safe spot, with no penalty.')],
   ['ramp', t('Rampas', 'Ramps'), t('Para subir hace falta fuerza; si no, la pelota vuelve.', 'You need power to climb, or the ball rolls back.')],
   ['boost', t('Flechas', 'Arrows'), t('Aceleran la pelota hacia donde apuntan.', 'They speed up the ball in their direction.')],
   ['jump', t('Trampolín', 'Trampoline'), t('Hace saltar la pelota sobre huecos y paredes.', 'Makes the ball jump over gaps and walls.')],
@@ -76,7 +76,15 @@ const obstacles = (): [string, string, string][] => [
   ['bumper', t('Hongos y cactus', 'Mushrooms and cacti'), t('Rebotan fuerte para cualquier lado.', 'They bounce hard in any direction.')],
   ['spinner', t('Molinetes', 'Windmills'), t('Giran sin parar: esperá el hueco.', 'They never stop spinning: wait for the gap.')],
   ['slider', t('Bloques móviles', 'Moving blocks'), t('Van y vienen: medí el tiempo.', 'They slide back and forth: time it right.')],
-  ['wind', t('Viento y cintas', 'Wind and belts'), t('Empujan la pelota mientras está encima.', 'They push the ball while it is on them.')],
+  ['wind', t('Viento, cintas y vapor', 'Wind, belts and steam'), t('Empujan la pelota mientras está encima. El vapor sale de a ratos.', 'They push the ball while it is on them. Steam comes in bursts.')],
+  ['cannon', t('Cañón', 'Cannon'), t('Entrá rodando: la mecha se prende sola y te tira hasta el aro blanco.', 'Roll in: the fuse lights itself and fires you to the white ring.')],
+  ['flume', t('Tobogán', 'Slide'), t('La pelota baja sola hasta la otra punta.', 'The ball rides it all the way to the other end.')],
+  ['geyser', t('Géiser', 'Geyser'), t('Burbujea y escupe. Con aro de color te lleva a otro lado; sin aro, te corre.', 'It bubbles, then blows. With a coloured ring it carries you somewhere; without one it just throws you off.')],
+  ['pendulum', t('Péndulo', 'Pendulum'), t('Una roca colgada que barre el paso: cruzá cuando se aleja.', 'A hanging rock that sweeps the path: cross as it swings away.')],
+  ['boulder', t('Rocas que ruedan', 'Rolling boulders'), t('Salen de una cueva y entran en otra, siempre al mismo ritmo.', 'They leave one cave and enter another, always on the same beat.')],
+  ['columns', t('Columnas de basalto', 'Basalt columns'), t('Suben y bajan. Se pasa cuando están al ras del piso.', 'They rise and fall. Cross while they are level with the ground.')],
+  ['disc', t('Disco giratorio', 'Spinning disc'), t('Arrastra la pelota para el lado que gira.', 'It drags the ball the way it spins.')],
+  ['bombs', t('Bombas de lava', 'Lava bombs'), t('Caen donde se prende el círculo rojo y empujan todo lo que esté cerca.', 'They land where the red ring lights up and push everything nearby.')],
 ];
 
 const rules = (): [string, string][] => [
@@ -89,7 +97,7 @@ const rules = (): [string, string][] => [
     t('(un poco más en los hoyos de par alto). Si se acaba el tiempo sin embocar: tus golpes + 2, como mínimo par + 2.', '(a few more on high par holes). If time runs out before you finish: your strokes + 2, at least par + 2.'),
   ],
   [
-    t('Caer al agua o al vacío no suma golpes de castigo:', 'Falling into water or the void has no penalty:'),
+    t('Caer al agua, a la lava o al vacío no suma golpes de castigo:', 'Falling into water, lava or the void has no penalty:'),
     t('la pelota vuelve al último lugar donde estaba quieta. Volver a mano con R suma +1.', 'the ball goes back to the last place it stood still. Going back by hand with R adds +1.'),
   ],
   [
@@ -117,8 +125,8 @@ export function HelpModal() {
             <h3>{t('Aprendé jugando', 'Learn by playing')}</h3>
             <p>
               {t(
-                'Un hoyo guiado con todo lo que hay en el juego: tiros, rampas, arena, hielo, flechas, hongos, agua, trampolín, portales y molinetes. Te lleva unos 5 minutos.',
-                'A guided hole with everything in the game: shots, ramps, sand, ice, arrows, mushrooms, water, a trampoline, portals and windmills. It takes about 5 minutes.',
+                'Un hoyo guiado con lo básico del juego: tiros, rampas, arena, hielo, flechas, hongos, agua, trampolín, portales y molinetes. Te lleva unos 5 minutos.',
+                'A guided hole with the basics of the game: shots, ramps, sand, ice, arrows, mushrooms, water, a trampoline, portals and windmills. It takes about 5 minutes.',
               )}
             </p>
             <div className="tut-hero-actions">

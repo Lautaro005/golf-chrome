@@ -32,6 +32,8 @@ export interface ThemePalette {
   bumperStyle: 'mushroom' | 'cactus' | 'rock';
   /** Barandas: tablón cepillado, tronco o perfil metálico con luz. */
   railStyle: 'plank' | 'log' | 'metal';
+  /** El agua es lava: se dibuja con `lava.ts` y salpica brasas. */
+  lava?: boolean;
   /** Objetos de montaña: nieve acumulada en postes, rocas y paredes, y bloques móviles de hielo. */
   alpine?: boolean;
   /** Si está, la cancha es una meseta que baja hasta el suelo, a tantas unidades bajo su punto más bajo. */
@@ -40,6 +42,8 @@ export interface ThemePalette {
     /** Altura y dirección del sol (grados). */
     elevation: number;
     azimuth: number;
+    /** Altura del sol en el cielo, si la luz viene de más arriba (atardeceres: sombras más cortas). */
+    disc?: number;
     /** Dónde está el sol en la foto del cielo (0–1 de izquierda a derecha); sin esto, cielo procedural. */
     skySun?: number;
     color: string;
@@ -253,9 +257,46 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     force: '#ffffff',
     bloom: 0.2,
   },
+  volcan: {
+    id: 'volcan',
+    style: 'natural',
+    bumperStyle: 'rock',
+    railStyle: 'log',
+    lava: true,
+    groundDepth: 4.2,
+    light: { elevation: 27, disc: 3, azimuth: 40, skySun: 0.6049, color: '#ffc490', intensity: 5.2, ambient: 1.25, sky: 0.95, bounce: '#4a2a20', exposure: 0.66 },
+    fog: { color: [0.5, 0.33, 0.34], density: 0.0034, haze: 0.45 },
+    surfaces: grassy('#6a9a3c', '#7dac48', {
+      // arena negra: frena como el búnker
+      sand: sand('#4a423f', { tintMix: 1, contrast: 0.9, rough: 0.9 }),
+      // obsidiana pulida (`=`)
+      ice: { surf: 'basalt', scale: 3.4, tint: '#1b1a22', tintMix: 1, rough: 0.22, bump: 0.35, macro: 0.25 },
+      water: { surf: 'basalt', scale: 2.4, tint: '#2a1a16', tintMix: 1 },
+      wall: { surf: 'lavaWall', scale: 2.6, tint: '#6b5e57', tintMix: 0.8, macro: 0.3 },
+      // tierra volcánica pelada alrededor de los obstáculos
+      force: { surf: 'bunkerSand', scale: 2.6, tint: '#6e5444', tintMix: 1, bump: 1.2, macro: 0.3 },
+    }),
+    cliff: { surf: 'basalt', scale: 3.4, tint: '#54483f', tintMix: 1, macro: 0.35 },
+    wallSide: { surf: 'lavaWall', scale: 2.6, tint: '#6b5e57', tintMix: 0.8, macro: 0.3 },
+    skirt: { surf: 'basalt', scale: 4.6, tint: '#4c413a', tintMix: 1, macro: 0.35 },
+    rail: { surf: 'bamboo', scale: 1.3, turn: true, tint: '#c39a55', tintMix: 0.7, macro: 0.4 },
+    railPost: '#a57a42',
+    water: { deep: '#ff5a14', shallow: '#ffb43a', opacity: 1, emissive: '#ff6a1c' },
+    flag: '#ffd23f',
+    cupRing: '#f4f2ea',
+    bumper: ['#ff7a2c', '#ffe0b8'],
+    spinner: '#8a6240',
+    slider: '#8a6240',
+    boost: '#ffcf33',
+    jump: '#ff8a3c',
+    portal: ['#ff7a3d', '#3dd6ff'],
+    force: '#fff2e4',
+    bloom: 0.6,
+  },
 };
 
 /** Texturas de superficie que usa la cancha de un tema. */
 export function courseSurfs(theme: ThemePalette): SurfName[] {
-  return [...Object.values(theme.surfaces), theme.cliff, theme.wallSide, theme.skirt, theme.rail].map((l) => l.surf);
+  const extra: SurfName[] = theme.lava ? ['lava', 'basalt', 'bamboo'] : [];
+  return [...Object.values(theme.surfaces), theme.cliff, theme.wallSide, theme.skirt, theme.rail].map((l) => l.surf).concat(extra);
 }

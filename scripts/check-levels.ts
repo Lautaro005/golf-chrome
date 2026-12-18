@@ -1,5 +1,5 @@
 // Chequeo rápido de todos los hoyos: avisos del parser, tamaño, conexión salida→hoyo y
-// largo del camino. Uso: npx tsx scripts/check-levels.ts [valle|orbita] [nºhoyo]
+// largo del camino. Uso: npx tsx scripts/check-levels.ts [mapa] [nºhoyo]
 
 import { COURSES } from '../src/game/levels/courses';
 import { parseHole } from '../src/game/levels/layout';
@@ -22,6 +22,14 @@ for (const course of Object.values(COURSES)) {
       L.bumpers.length && `${L.bumpers.length} hongo`,
       L.portals.length && `${L.portals.length} portal`,
       L.forces.length && `${L.forces.length} fuerza`,
+      L.geysers.length && `${L.geysers.length} géiser`,
+      L.pendulums.length && `${L.pendulums.length} péndulo`,
+      L.boulders.length && `${L.boulders.length} roca`,
+      L.cannons.length && `${L.cannons.length} cañón`,
+      L.flumes.length && `${L.flumes.length} tobogán`,
+      L.columns.length && `${L.columns.length} columna`,
+      L.turntables.length && `${L.turntables.length} disco`,
+      L.bombs.length && `${L.bombs.reduce((n, b) => n + b.targets.length, 0)} bomba`,
       L.cells.some((c) => c.surface === 'jump') && 'salto',
       L.cells.some((c) => c.surface === 'boost') && 'flechas',
       L.cells.some((c) => c.surface === 'water') && 'agua',

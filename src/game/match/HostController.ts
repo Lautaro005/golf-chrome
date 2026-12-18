@@ -411,6 +411,11 @@ export class HostController {
         case 'boost':
         case 'jump':
         case 'portal':
+        case 'geyser':
+        case 'load':
+        case 'fire':
+        case 'flume':
+        case 'blast':
         case 'respawn':
           this.event({ type: e.type, slot: p.slot });
           break;

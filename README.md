@@ -18,12 +18,13 @@
 
 - **Multijugador de hasta 8 personas**, todos jugando el hoyo a la vez. Las pelotas chocan entre sí (se puede apagar).
 - **Salas con código, link de invitación y contraseña opcional.** También hay **práctica solo**, sin conexión.
-- **5 mapas de 25 hoyos cada uno (125 hoyos):**
+- **6 mapas de 25 hoyos cada uno (150 hoyos):**
   - 🌿 **Valle Esmeralda**: islas de pasto sobre las nubes, agua, arena, molinos, rampas y terrazas.
   - 🌌 **Órbita Neón**: hielo, portales, trampolines, campos de fuerza y obstáculos que se mueven.
   - 🌲 **Bosque Antiguo**: mesetas de roca con musgo entre pinos gigantes, arroyos, hongos, troncos huecos y saltos sobre quebradas.
   - 🏜️ **Cañón del Sol**: mesetas de arenisca sobre las dunas, salares, viento de arena, oasis, cuevas y cañones.
   - 🏔️ **Cumbres Nevadas**: senderos largos de montaña en zigzag (≈7 golpes por hoyo), con ventisqueros, hielo, puentes y bordes sin baranda.
+  - 🌋 **Isla del Volcán**: una isla tropical en erupción, con cañones, toboganes, géiseres, péndulos, rocas que ruedan, discos giratorios y bombas de lava (par 7 a 9).
 - **Hoyos largos con atajos de trickshot** en Bosque y Cañón: rampas que vuelan sobre quebradas, trampolines, flechas y portales. El camino seguro siempre existe; el atajo ahorra golpes si sale.
 - **Escenarios con modelos, cielos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com)), pasto con volumen, agua con espuma, árboles que se mueven con el viento y una bandera de tela que flamea.
 - **Cuatro niveles de calidad gráfica** (Baja, Media, Alta y Ultra) y uno automático que se adapta a tu equipo.
@@ -36,6 +37,10 @@
 - **Se juega con mouse y teclado, en el celular o con joystick.** Las ayudas en pantalla cambian según lo que uses.
 
 <table>
+  <tr>
+    <td><img src="docs/volcan.jpg" alt="La Boca del Cráter, un hoyo de Isla del Volcán"></td>
+    <td><img src="docs/volcan-tobogan.jpg" alt="El tobogán de bambú de Isla del Volcán"></td>
+  </tr>
   <tr>
     <td><img src="docs/bosque.jpg" alt="Un hoyo de Bosque Antiguo"></td>
     <td><img src="docs/desierto.jpg" alt="Un hoyo de Cañón del Sol"></td>
@@ -63,7 +68,7 @@
 |---|---|---|---|
 | Tirar | Click izquierdo, arrastrar hacia atrás (más lejos = más fuerte) y soltar | Un dedo: arrastrar hacia atrás y soltar | RT: la fuerza es lo que apretás, soltá para tirar |
 | Tirar regulando la fuerza | Mantener Espacio, W sube y S baja la fuerza, soltar para tirar | — | Mantener A, stick izquierdo o cruceta ▲▼, soltar para tirar |
-| Apuntar | A/D o flechas | Arrastre hacia los costados | Stick izquierdo · LB/RB ajuste fino |
+| Apuntar | A/D o flechas (un toque corto = ajuste fino) | Arrastre hacia los costados | Stick izquierdo · LB/RB ajuste fino |
 | Cámara | Click derecho + arrastrar · W/S inclinar · rueda zoom | Dos dedos (girar e inclinar) · pellizcar zoom · botones ⟲ ⟳ | Stick derecho · cruceta ▲▼ zoom |
 | Cancelar el tiro | Click derecho o Esc | Volver el dedo al punto de partida | B |
 | Vista aérea | F | Botón del ojo | Y |
@@ -79,7 +84,7 @@ En **Ajustes** hay tres secciones: General (idioma y volumen), Gráficos (calida
 ### Reglas
 
 - Máximo **12 golpes** por hoyo (o par + 5 en los hoyos de par alto).
-- Caerse al agua o al vacío **no suma golpes de castigo**: la pelota vuelve al último lugar donde estaba quieta (el tiro sí cuenta). Reiniciar con R suma **+1**.
+- Caerse al agua, a la lava o al vacío **no suma golpes de castigo**: la pelota vuelve al último lugar donde estaba quieta (el tiro sí cuenta). Reiniciar con R suma **+1**.
 - Si se acaba el tiempo, se anotan tus golpes **+2**, con un mínimo de par+2 y el tope de golpes del hoyo como máximo.
 - Quien entra con la partida empezada juega desde el hoyo actual y suma par+3 en cada hoyo que se perdió.
 - Gana el que tenga **menos golpes en total**.
@@ -90,7 +95,7 @@ Es una página estática: no hay servidor del juego.
 
 - **Conexión:** los jugadores se encuentran a través de relays públicos (Nostr) con [Trystero](https://github.com/dmotz/trystero). Después la partida va **directo entre navegadores** por WebRTC.
 - **Física:** el navegador del **anfitrión** corre la física ([Rapier](https://rapier.rs/)) y manda el estado 20 veces por segundo. Los demás mandan sus tiros y ven la partida interpolada.
-- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Cielos, texturas, rocas y plantas son assets CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los hongos, cactus, montañas y el agua se generan por código. Los sonidos se sintetizan en el momento, sin archivos de audio.
+- **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Cielos, texturas, rocas y plantas son assets CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los hongos, cactus, palmeras, montañas, el volcán, el agua y el movimiento de la lava se generan por código. Los sonidos se sintetizan en el momento, sin archivos de audio.
 
 **Límites:**
 - Si el anfitrión se va, la partida termina.
@@ -113,7 +118,7 @@ Se abre en http://localhost:5199.
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Servidor de desarrollo con recarga en vivo |
-| `npm test` | Tests: física, partida en red simulada y validación de los 125 hoyos y el tutorial |
+| `npm test` | Tests: física, partida en red simulada y validación de los 150 hoyos y el tutorial |
 | `npm run typecheck` | Chequeo de tipos de TypeScript |
 | `npm run build` | Build de producción en `dist/` |
 | `npm run preview` | Sirve el build para probarlo |

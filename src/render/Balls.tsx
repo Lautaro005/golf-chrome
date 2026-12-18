@@ -1,7 +1,7 @@
 // Pelotas de todos los jugadores: posición interpolada, rotación de rodado, estela,
 // animación al embocar y etiqueta con el nombre.
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { getBallStyle } from '../game/balls';
@@ -9,6 +9,7 @@ import { PHYS, PLAYER_COLORS } from '../game/constants';
 import type { BallView } from '../game/match/ClientController';
 import type { PlayerPublic } from '../game/match/protocol';
 import { ballTextures, dimpleNormals } from './ballTextures';
+import { useFrame, useSceneActive } from './active';
 import { CUP_DEPTH } from './Cup';
 
 export function useBallMaterial(styleId: string) {
@@ -68,6 +69,10 @@ function useBallLabel(name: string | null, color: string): HTMLDivElement | null
     host.appendChild(el);
     return () => el.remove();
   }, [el, gl]);
+  const active = useSceneActive();
+  useEffect(() => {
+    if (el && !active) el.style.opacity = '0';
+  }, [el, active]);
   return el;
 }
 

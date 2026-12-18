@@ -2,7 +2,7 @@
 // El tallo es casi tan ancho como el colisionador (radio r) a la altura de la pelota, así el
 // rebote coincide con lo que se ve; arriba se afina y el sombrero sobresale.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from './active';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { HoleLayout } from '../game/levels/layout';

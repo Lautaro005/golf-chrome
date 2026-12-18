@@ -2,7 +2,6 @@
 // hash a dist/assets, así funcionan bajo cualquier subcarpeta (Pages). Cada uno se carga una
 // sola vez por tamaño y se comparte entre hoyos. Los hooks suspenden hasta que están listos.
 
-import { useLoader } from '@react-three/fiber';
 import { use } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -15,6 +14,10 @@ import boulderA from '../assets/models/namaqualand_boulder_02.glb?url';
 import boulderB from '../assets/models/namaqualand_boulder_05.glb?url';
 import quiverTree from '../assets/models/quiver_tree_02.glb?url';
 import mossRocks from '../assets/models/rock_moss_set_01.glb?url';
+import barrel from '../assets/models/wooden_barrels_01.glb?url';
+import cannon from '../assets/models/cannon_01.glb?url';
+import chest from '../assets/models/treasure_chest.glb?url';
+import ship from '../assets/models/ship_pinnace.glb?url';
 import stump from '../assets/models/tree_stump_01.glb?url';
 
 const urls = (files: Record<string, string>) =>
@@ -49,13 +52,30 @@ export const SURF_MEAN = {
   sandstone: [0.3953, 0.3078, 0.2184],
   dunes: [0.2126, 0.1594, 0.1363],
   moon: [0.1956, 0.173, 0.1435],
+  basalt: [0.0141, 0.0109, 0.0083],
+  lavaWall: [0.0477, 0.038, 0.032],
+  bamboo: [0.2127, 0.1351, 0.0806],
+  palmBark: [0.3237, 0.2728, 0.2184],
+  lava: [0.1018, 0.0433, 0.0456],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type SurfName = keyof typeof SURF_MEAN;
 
 export type PlantName = 'fir' | 'fir2' | 'jac' | 'oak' | 'bush' | 'bush2' | 'meadow';
 
-export const MODELS = { deadTreeTrunk, fern, boulderA, boulderB, quiverTree, mossRocks, stump } as const;
+export const MODELS = { deadTreeTrunk, fern, boulderA, boulderB, quiverTree, mossRocks, stump, barrel, cannon, chest, ship } as const;
 export type ModelName = keyof typeof MODELS;
+
+/** Promesa que anota su resultado: `use()` lo lee en el momento, sin suspender un instante. */
+type Known<T> = Promise<T> & { status?: 'fulfilled'; value?: T };
+function mark<T>(p: Known<T>, v: T): Promise<T> {
+  p.status = 'fulfilled';
+  p.value = v;
+  return p;
+}
+function settled<T>(p: Promise<T>): Promise<T> {
+  p.then((v) => mark(p, v), () => {});
+  return p;
+}
 
 const cache = new Map<string, Promise<THREE.Texture>>();
 
@@ -80,7 +100,7 @@ function loadTexture(url: string, size: number, setup: (t: THREE.Texture) => voi
       t.needsUpdate = true;
       return t;
     })();
-    p.catch(() => cache.delete(key));
+    settled(p).catch(() => cache.delete(key));
     cache.set(key, p);
   }
   return p;
@@ -110,7 +130,7 @@ function loadSurf(name: SurfName, q: Quality): Promise<Surf> {
       loadTexture(SURFACE_URLS[name], q.texSize, tiled(q, true)),
       q.normals ? loadTexture(SURFACE_URLS[`${name}_n`], q.texSize, tiled(q, false)) : undefined,
     ]).then(([map, nor]) => ({ name, map, nor, mean: SURF_MEAN[name] }));
-    p.catch(() => surfCache.delete(key));
+    settled(p).catch(() => surfCache.delete(key));
     surfCache.set(key, p);
   }
   return p;
@@ -123,8 +143,11 @@ export function useSurfs<N extends SurfName>(names: readonly N[], q: Quality): R
   const key = `${uniq.join()}|${q.texSize}|${q.normals}`;
   let p = setCache.get(key);
   if (!p) {
-    p = Promise.all(uniq.map((n) => loadSurf(n, q))).then((l) => Object.fromEntries(l.map((s) => [s.name, s])));
-    p.catch(() => setCache.delete(key));
+    const list = uniq.map((n) => loadSurf(n, q) as Known<Surf>);
+    const pack = (l: Surf[]) => Object.fromEntries(l.map((s) => [s.name, s]));
+    const ready = list.every((s) => s.status === 'fulfilled') ? pack(list.map((s) => s.value!)) : null;
+    p = ready ? mark(Promise.resolve(ready), ready) : Promise.all(list).then(pack);
+    settled(p).catch(() => setCache.delete(key));
     setCache.set(key, p);
   }
   return use(p) as Record<N, Surf>;
@@ -151,8 +174,29 @@ export function useSkyTexture(id: string, q: Quality): THREE.Texture {
   return use(loadSky(id, q));
 }
 
+const modelCache = new Map<ModelName, Promise<GLTF>>();
+function loadModel(name: ModelName): Promise<GLTF> {
+  let p = modelCache.get(name);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(MODELS[name]);
+    settled(p).catch(() => modelCache.delete(name));
+    modelCache.set(name, p);
+  }
+  return p;
+}
 export function useModel(name: ModelName): GLTF {
-  return useLoader(GLTFLoader, MODELS[name]);
+  return use(loadModel(name));
+}
+
+/** Los modelos vienen con posiciones en enteros (pesan menos): se pasan a float para poder transformarlos. */
+function floats(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (a.array instanceof Float32Array && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  return g;
 }
 
 /** Todas las mallas de un modelo (con su transformación horneada) para usar en InstancedMesh. */
@@ -162,7 +206,7 @@ export function modelParts(gltf: GLTF): { geometry: THREE.BufferGeometry; materi
   gltf.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const g = m.geometry.clone();
+    const g = floats(m.geometry.clone());
     g.applyMatrix4(m.matrixWorld);
     out.push({ geometry: g, material: m.material as THREE.Material });
   });
@@ -175,14 +219,21 @@ const THEME_ASSETS: Record<ThemeId, { surfs: SurfName[]; plants: PlantName[]; mo
   bosque: { surfs: ['turf', 'forestFloor', 'bunkerSand', 'ice', 'pebbles', 'mossyWall', 'mossyRock', 'meadow', 'bark'], plants: ['fir', 'fir2', 'oak', 'bush', 'meadow'], models: ['fern', 'mossRocks', 'stump', 'deadTreeTrunk'] },
   desierto: { surfs: ['turf', 'dunes', 'bunkerSand', 'ice', 'pebbles', 'sandstone', 'redCliff', 'greyPlanks'], plants: ['bush2', 'meadow'], models: ['quiverTree', 'boulderA', 'boulderB', 'deadTreeTrunk'] },
   cumbres: { surfs: ['turf', 'snow', 'ice', 'pebbles', 'greyCliff', 'bark'], plants: ['fir', 'fir2'], models: ['boulderA', 'boulderB', 'deadTreeTrunk'] },
+  volcan: { surfs: ['turf', 'bunkerSand', 'basalt', 'lavaWall', 'bamboo', 'palmBark', 'lava', 'planks', 'bark', 'greyCliff'], plants: ['bush', 'meadow'], models: ['cannon', 'barrel', 'chest', 'ship', 'boulderA', 'boulderB', 'fern', 'deadTreeTrunk'] },
 };
+
+/** Todo lo que baja un tema, para esperar a que esté (pantalla de carga) o mostrar el avance. */
+export function themeAssets(id: ThemeId, q: Quality): Promise<unknown>[] {
+  const a = THEME_ASSETS[id];
+  return [
+    ...a.surfs.map((s) => loadSurf(s, q)),
+    ...a.plants.map((s) => loadPlant(s, q)),
+    ...a.models.map(loadModel),
+    ...(SKY_URLS[id] ? [loadSky(id, q)] : []),
+  ];
+}
 
 /** Precarga los assets de un tema para que el cambio de hoyo no tenga saltos. */
 export function preloadThemeAssets(theme: { id: ThemeId }, q: Quality) {
-  const a = THEME_ASSETS[theme.id];
-  const quiet = (p: Promise<unknown>) => void p.catch(() => {});
-  a.surfs.forEach((s) => quiet(loadSurf(s, q)));
-  a.plants.forEach((s) => quiet(loadPlant(s, q)));
-  if (SKY_URLS[theme.id]) quiet(loadSky(theme.id, q));
-  for (const m of a.models) useLoader.preload(GLTFLoader, MODELS[m]);
+  for (const p of themeAssets(theme.id, q)) p.catch(() => {});
 }

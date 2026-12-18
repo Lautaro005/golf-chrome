@@ -43,7 +43,11 @@ export interface SurfaceOptions extends SurfaceLayer {
   /** Pasto de cancha: franjas de corte, bordes gastados. 0 = sin franjas. */
   mow?: number;
   /** Segunda capa: aparece en las pendientes (`slope`) y en manchas (`patch`), 0–1. */
-  over?: SurfaceLayer & { slope?: [number, number]; patch?: [number, number]; patchScale?: number };
+  over?: SurfaceLayer & {
+    slope?: [number, number]; patch?: [number, number]; patchScale?: number;
+    /** También por altura: [y donde empieza a aparecer, y donde la tapa toda] (puede ir hacia abajo). */
+    height?: [number, number];
+  };
   /** Nieve acumulada en lo que mira hacia arriba: [inclinación desde, hasta] y altura mínima opcional. */
   snow?: { up: [number, number]; from?: number; to?: number };
   /** Recorta el agujero del hoyo. */
@@ -173,6 +177,7 @@ export function surfaceMaterial(o: SurfaceOptions, q: Quality): THREE.MeshStanda
         float k = 0.;
         ${over.slope ? `k = smoothstep(${f(over.slope[0])}, ${f(over.slope[1])}, 1. - sN.y + (macro - .5) * .16);` : ''}
         ${over.patch ? `k = max(k, smoothstep(${f(over.patch[0])}, ${f(over.patch[1])}, sFbm(sP.xz * ${f(over.patchScale ?? 0.12)} + 31.7)));` : ''}
+        ${over.height ? `k = max(k, smoothstep(0., 1., (sP.y + (macro - .5) * ${f(Math.abs(over.height[1] - over.height[0]) * 0.9)} - ${f(over.height[0])}) / ${f(over.height[1] - over.height[0])}));` : ''}
         c = mix(cA, c, k); n = normalize(mix(nA, n, k)); r = mix(rA, r, k);
       }` : ''}
       ${o.snow ? `
@@ -229,7 +234,7 @@ export function surfaceMaterial(o: SurfaceOptions, q: Quality): THREE.MeshStanda
   };
   const key = JSON.stringify([
     o.mode, o.turn, o.contrast, o.surf.name, o.space, o.side, hasA, hasB, detiled, o.mow, o.macro, !!o.mask, !!o.cup, o.snow, o.grounded,
-    over && [over.mode, over.turn, over.contrast, over.surf.name, over.slope, over.patch, over.patchScale],
+    over && [over.mode, over.turn, over.contrast, over.surf.name, over.slope, over.patch, over.patchScale, over.height],
   ]);
   mat.customProgramCacheKey = () => `surf${key}`;
   return mat;

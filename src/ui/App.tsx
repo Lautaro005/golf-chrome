@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react';
 import { setVolume, unlockAudio } from '../audio/sfx';
-import { GameCanvas } from '../render/GameScene';
-import { MenuBackdrop } from '../render/MenuBackdrop';
+import { GameInput } from '../render/GameScene';
 import { useGamepad } from '../render/gamepad';
+import { Stage } from '../render/Stage';
 import { useApp } from '../state/store';
 import { clearInviteHash, readInvite } from './actions';
 import { Toasts } from './common';
@@ -54,7 +54,7 @@ export function App() {
 
   return (
     <>
-      {!playing && <MenuBackdrop />}
+      <Stage client={playing ? session!.client : null} />
       {screen === 'menu' && <MainMenu />}
       {screen === 'create' && <CreateRoom />}
       {screen === 'join' && <JoinRoom />}
@@ -62,7 +62,7 @@ export function App() {
       {inRoom && room!.phase === 'final' && (room!.settings.tutorial ? <TutorialComplete session={session!} /> : <FinalPanel session={session!} />)}
       {playing && (
         <>
-          <GameCanvas client={session!.client} />
+          <GameInput client={session!.client} />
           <Hud session={session!} />
         </>
       )}

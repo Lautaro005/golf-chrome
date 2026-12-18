@@ -6,6 +6,30 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 
 ## [Sin publicar]
 
+## [0.1.4] - 2026-12-18
+
+### Agregado
+- Mapa nuevo **Isla del Volcán** (25 hoyos, par 7 a 9): una isla tropical al atardecer con el volcán en erupción, un río de lava que baja al mar, palmeras, antorchas, columnas de basalto y un barco anclado. Es el mapa más largo y el que más cosas tiene para jugar.
+- **Nueve obstáculos nuevos**, todos con su animación, sonido y explicación en "Cómo jugar" → Obstáculos:
+  - **Cañón**: entrás rodando, se prende la mecha y te dispara hasta el blanco.
+  - **Tobogán** de bambú con agua: te lleva de una meseta a otra.
+  - **Géiser**: burbujea y escupe. Algunos te lanzan a otra parte; los demás te corren.
+  - **Péndulo**: una roca colgada que barre el paso.
+  - **Rocas que ruedan** de una cueva a otra.
+  - **Columnas de basalto** que suben y bajan.
+  - **Disco giratorio**: te arrastra mientras estás encima.
+  - **Bombas de lava**: el blanco rojo del piso avisa dónde van a caer.
+  - **Chorros de vapor**: empujan de a ratos.
+- **Lava**: funciona como el agua. Volvés al último lugar seguro y no suma golpe.
+- **Pantalla de carga**: al entrar, el juego baja y prepara todo con una pelota que avanza hacia el hoyo y consejos. Si la conexión es lenta, se puede entrar igual.
+
+### Cambiado
+- **Los fondos del menú ya no se traban** al pasar de uno a otro: quedan listos durante la pantalla de carga (los seis, o tres en celulares y en calidad Baja). Al crear una sala, el fondo muestra el mapa que elegís.
+- La partida usa la misma escena 3D que el menú, así que no vuelve a cargar lo que ya está listo.
+- **Girar con A/D o las flechas es más suave**: un toque corto mueve apenas para apuntar fino, manteniendo acelera de a poco y al soltar frena sin saltos. Los botones táctiles giran igual.
+- **"Ver todos los mapas"** se abre dentro de la misma ventana, con la flecha de volver y el título, tanto al crear la sala como en la sala. Ya no se sale de la página.
+- Versión de protocolo 4: las salas de la 0.1.4 no se mezclan con las de versiones anteriores.
+
 ## [0.1.3] - 2026-12-17
 
 ### Agregado

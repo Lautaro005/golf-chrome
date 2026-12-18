@@ -2,7 +2,8 @@
 
 type Sfx =
   | 'hit' | 'bounce' | 'cup' | 'splash' | 'fall' | 'boost' | 'jump' | 'portal' | 'bumper'
-  | 'tick' | 'go' | 'ui' | 'join' | 'timeup' | 'cheer' | 'respawn';
+  | 'tick' | 'go' | 'ui' | 'join' | 'timeup' | 'cheer' | 'respawn'
+  | 'geyser' | 'load' | 'fire' | 'flume' | 'blast';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -144,6 +145,32 @@ export function play(name: Sfx, gain = 1, pan = 0) {
       break;
     case 'respawn':
       tone(c, out, 'sine', 400, 900, t, 0.15, 0.25);
+      break;
+    case 'geyser':
+      burst(c, out, t, 0.75, 0.55, 'bandpass', 700, 2600, 0.8);
+      burst(c, out, t + 0.05, 0.5, 0.3, 'highpass', 2500, 5000);
+      tone(c, out, 'sine', 120, 420, t, 0.35, 0.3);
+      break;
+    case 'load':
+      // la pelota cae en el caño y la mecha chispea
+      tone(c, out, 'triangle', 240, 110, t, 0.16, 0.5);
+      tone(c, out, 'square', 900, 620, t, 0.05, 0.1);
+      for (let i = 0; i < 9; i++) burst(c, out, t + 0.15 + i * 0.095, 0.07, 0.12 + i * 0.012, 'highpass', 4200, 6500);
+      break;
+    case 'fire':
+      burst(c, out, t, 0.7, 1, 'lowpass', 1800, 70);
+      burst(c, out, t, 0.12, 0.6, 'highpass', 1200, 600);
+      tone(c, out, 'sine', 130, 32, t, 0.55, 0.9);
+      break;
+    case 'flume':
+      burst(c, out, t, 1.1, 0.4, 'bandpass', 500, 2200, 1.2);
+      burst(c, out, t + 0.25, 0.9, 0.25, 'lowpass', 1600, 500);
+      tone(c, out, 'sine', 500, 220, t, 0.8, 0.16);
+      break;
+    case 'blast':
+      burst(c, out, t, 0.6, 0.8, 'lowpass', 1300, 60);
+      tone(c, out, 'sine', 95, 28, t, 0.5, 0.7);
+      for (let i = 0; i < 5; i++) burst(c, out, t + 0.12 + i * 0.07, 0.05, 0.14, 'bandpass', 900 + i * 260, 500, 3);
       break;
     case 'cheer':
       [523, 659, 784, 1047].forEach((f, i) => tone(c, out, 'triangle', f, f, t + i * 0.09, 0.3, 0.25));

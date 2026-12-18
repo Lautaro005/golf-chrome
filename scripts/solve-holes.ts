@@ -2,7 +2,7 @@
 // usando la MISMA física que el juego. Sirve para comprobar que todos los hoyos se pueden
 // completar y para calibrar el par.
 //
-// Uso: npx tsx scripts/solve-holes.ts [valle|orbita|bosque|desierto|cumbres|tutorial] [desde] [hasta] [-v]
+// Uso: npx tsx scripts/solve-holes.ts [valle|orbita|bosque|desierto|cumbres|volcan|tutorial] [desde] [hasta] [-v]
 //   ej: npx tsx scripts/solve-holes.ts orbita 1 5   (sin mapa: todos menos el tutorial)
 
 import { COURSES } from '../src/game/levels/courses';
@@ -16,7 +16,7 @@ import { powerFor } from '../src/game/power';
 const VERBOSE = process.argv.includes('-v');
 const [courseArg, fromArg, toArg] = process.argv.slice(2).filter((a) => a !== '-v');
 const BEAM = 4;
-/** Golpes máximos que prueba el bot (los hoyos largos de Cumbres son par 7). */
+/** Golpes máximos que prueba el bot (los hoyos largos de Cumbres y Volcán son par 7-8). */
 const MAX_DEPTH = 11;
 const ID = 'bot';
 
@@ -109,7 +109,7 @@ async function main() {
       const cellScore = (x: number, z: number) => {
         const c = getCell(L, Math.floor(x), Math.floor(z));
         const d = c ? dist[c.z * L.w + c.x] : -1;
-        return d < 0 ? Infinity : d + 0.15 * Math.hypot(x - L.cup.x, z - L.cup.z);
+        return d < 0 ? Infinity : d + 0.04 * Math.hypot(x - L.cup.x, z - L.cup.z);
       };
       let frontier: State[] = [{ ...L.start, y: L.start.y + 0.21, strokes: 0, score: cellScore(L.start.x, L.start.z), path: [] }];
       let winPath: string[] = [];
@@ -142,20 +142,24 @@ async function main() {
             }
             const score = cellScore(r.x, r.z);
             if (!Number.isFinite(score)) continue;
-            const key = `${Math.floor(r.x * 2)},${Math.floor(r.z * 2)}`;
+            // casillas de 1,5: si no, los 4 mejores quedan pegados y no exploran otra cosa
+            const key = `${Math.floor(r.x / 1.5)},${Math.floor(r.z / 1.5)}`;
             const prev = next.get(key);
             if (!prev || score < prev.score) next.set(key, { x: r.x, y: r.y, z: r.z, strokes: depth, score, path: [...st.path, fmtShot(st, shot) + ` → (${r.x.toFixed(1)}, ${r.z.toFixed(1)})`] });
           }
           if (solved) break;
         }
-        frontier = [...next.values()].sort((a, b) => a.score - b.score).slice(0, BEAM);
-        if (!frontier.length) break;
+        const best = [...next.values()].sort((a, b) => a.score - b.score).slice(0, BEAM);
+        if (!best.length) break;
+        frontier = best;
       }
       sim.dispose();
       const secs = ((Date.now() - t0) / 1000).toFixed(1);
       const verdict = !solved ? (lucky ? 'solo con suerte' : 'NO RESUELTO') : solved > def.par ? 'PAR BAJO' : solved < def.par - 1 ? 'par alto' : 'ok';
       const line = `${course.id} ${String(h).padStart(2)} ${def.name.padEnd(22)} par ${def.par}  bot ${solved || '-'} (suerte ${lucky || '-'})  ${verdict.padEnd(16)} ${sims} tiros ${secs}s`;
       console.log(line);
+      // si no lo completa, hasta dónde llegó el mejor intento
+      if (!solved) winPath = [...frontier[0].path, `(se quedó a ${frontier[0].score.toFixed(0)} celdas del hoyo)`];
       if (VERBOSE) for (const p of winPath) console.log('      ' + p);
     }
   }

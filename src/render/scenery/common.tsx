@@ -1,6 +1,6 @@
 // Piezas comunes de los escenarios: partículas flotantes y haces de luz.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from '../active';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { rng } from './util';
