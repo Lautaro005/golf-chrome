@@ -2,9 +2,10 @@
 // (`src/assets/sky`, sólo la mitad de arriba; Reinhard inverso al leerla) y de ahí sale también
 // la luz ambiente y los reflejos. Órbita usa una nebulosa generada por shader.
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame, useSceneActive } from './active';
 import { useSkyTexture } from './assets';
 import type { Quality } from './quality';
 import { GLSL_NOISE } from './surface';
@@ -131,26 +132,41 @@ function PhotoSky({ theme, q }: { theme: ThemePalette; q: Quality }) {
 
 const dome = new THREE.SphereGeometry(10, 48, 24);
 
+/** Mapa de entorno de cada cielo: se calcula una vez por canvas y sirve para todos los hoyos del mapa. */
+const environments = new WeakMap<THREE.WebGLRenderer, Map<string, THREE.Texture>>();
+function environment(gl: THREE.WebGLRenderer, theme: ThemePalette, tex: THREE.Texture | null): THREE.Texture {
+  let all = environments.get(gl);
+  if (!all) environments.set(gl, (all = new Map()));
+  const key = `${theme.id}|${tex?.uuid ?? ''}`;
+  let env = all.get(key);
+  if (!env) {
+    const mat = skyMaterial(theme, tex, true);
+    const s = new THREE.Scene();
+    s.add(new THREE.Mesh(dome, mat));
+    const pm = new THREE.PMREMGenerator(gl);
+    env = pm.fromScene(s, 0, 0.1, 100).texture;
+    all.set(key, env);
+    pm.dispose();
+    mat.dispose();
+  }
+  return env;
+}
+
 function SkyWith({ theme, tex }: { theme: ThemePalette; tex: THREE.Texture | null }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const mat = useMemo(() => skyMaterial(theme, tex, false), [theme, tex]);
-  // luz ambiente y reflejos a partir del mismo cielo
+  // luz ambiente y reflejos a partir del mismo cielo, mientras esta escena sea la que se ve
+  const active = useSceneActive();
   useLayoutEffect(() => {
-    const envMat = skyMaterial(theme, tex, true);
-    const s = new THREE.Scene();
-    s.add(new THREE.Mesh(dome, envMat));
-    const pm = new THREE.PMREMGenerator(gl);
-    const rt = pm.fromScene(s, 0, 0.1, 100);
-    scene.environment = rt.texture;
+    const env = environment(gl, theme, tex);
+    if (!active) return;
+    scene.environment = env;
     scene.environmentIntensity = theme.light.ambient;
-    pm.dispose();
-    envMat.dispose();
     return () => {
-      if (scene.environment === rt.texture) scene.environment = null;
-      rt.dispose();
+      if (scene.environment === env) scene.environment = null;
     };
-  }, [gl, scene, theme, tex]);
+  }, [active, gl, scene, theme, tex]);
   useEffect(() => () => mat.dispose(), [mat]);
   return <mesh geometry={dome} material={mat} renderOrder={-10} frustumCulled={false} />;
 }
@@ -173,6 +189,14 @@ export function Sun({ theme, center, size, q }: { theme: ThemePalette; center: [
   const target = useMemo(() => new THREE.Object3D(), []);
   const dir = useMemo(() => sunDirection(theme), [theme]);
   const last = useRef(0);
+  // el mapa de sombras es lo que más memoria de video ocupa: las escenas guardadas no lo necesitan
+  const active = useSceneActive();
+  useEffect(() => {
+    const l = light.current;
+    if (active || !l) return;
+    l.shadow.map?.dispose();
+    l.shadow.map = null;
+  }, [active]);
   useFrame(({ camera }) => {
     const l = light.current;
     if (!l) return;

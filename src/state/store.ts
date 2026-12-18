@@ -6,6 +6,7 @@ import { DEFAULT_BALL, isBallStyle } from '../game/balls';
 import type { RoomState } from '../game/match/protocol';
 import { resolveLang, setLang, t, type LangPref } from '../i18n';
 import type { Session } from '../net/session';
+import type { CourseId } from '../game/levels/types';
 import { gpuName, guessQuality, QUALITY, type QualityId, type QualityPref } from '../render/quality';
 
 export type Screen = 'menu' | 'create' | 'join' | 'room';
@@ -51,6 +52,8 @@ interface AppState {
   toasts: Toast[];
   /** Invitación pendiente leída del link (#join=...). */
   invite: { code: string; password: string; net?: string } | null;
+  /** Mapa elegido al crear la sala: se muestra de fondo. */
+  previewCourse: CourseId | null;
   spectateSlot: number | null;
   showScores: boolean;
   menuOpen: boolean;
@@ -124,6 +127,7 @@ export const useApp = create<AppState>((set, get) => ({
   error: null,
   toasts: [],
   invite: null,
+  previewCourse: null,
   spectateSlot: null,
   showScores: false,
   menuOpen: false,

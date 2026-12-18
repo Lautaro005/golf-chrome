@@ -1,6 +1,6 @@
 // Menú principal, crear sala y unirse a sala.
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { play, unlockAudio } from '../audio/sfx';
 import { RULES } from '../game/constants';
 import { COURSE_LIST, getCourse } from '../game/levels/courses';
@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { ballName, courseText } from '../i18n/game';
 import { useApp } from '../state/store';
 import { cancelConnecting, createRoom, joinRoom, netModeFromUrl } from './actions';
-import { BallCarousel, BallIcon, Carousel, fmtTime, Modal, Segmented } from './common';
+import { BallCarousel, BallIcon, Carousel, fmtTime, Segmented } from './common';
 import { Icon } from './icons';
 import { ChangelogModal } from './Modals';
 
@@ -148,14 +148,13 @@ function CourseCard({ c, selected, disabled, onPick, big }: { c: (typeof COURSE_
 }
 
 /** Elegir mapa: título + "Ver todos" en la misma fila y un carrusel de tarjetas abajo. */
-export function CoursePicker({ value, onChange, disabled }: { value: CourseId; onChange: (c: CourseId) => void; disabled?: boolean }) {
-  const [all, setAll] = useState(false);
+function CoursePicker({ value, onChange, disabled, onAll }: { value: CourseId; onChange: (c: CourseId) => void; disabled?: boolean; onAll: () => void }) {
   const idx = COURSE_LIST.findIndex((c) => c.id === value);
   return (
     <section className="course-picker">
       <div className="section-head">
         <h3>{t('Mapa', 'Map')}</h3>
-        <button type="button" className="btn ghost small" onClick={() => setAll(true)}>
+        <button type="button" className="btn ghost small" onClick={onAll} data-all-maps>
           <Icon name="grid" size={16} /> {t('Ver todos los mapas', 'See all maps')}
         </button>
       </div>
@@ -164,31 +163,86 @@ export function CoursePicker({ value, onChange, disabled }: { value: CourseId; o
           <CourseCard key={c.id} c={c} selected={c.id === value} disabled={disabled} onPick={() => onChange(c.id)} />
         ))}
       </Carousel>
-      {all && (
-        <Modal title={t('Todos los mapas', 'All maps')} onClose={() => setAll(false)} wide>
-          <div className="course-gallery">
-            {COURSE_LIST.map((c) => (
-              <CourseCard
-                key={c.id}
-                c={c}
-                big
-                selected={c.id === value}
-                disabled={disabled}
-                onPick={() => {
-                  onChange(c.id);
-                  setAll(false);
-                }}
-              />
-            ))}
-          </div>
-          {disabled && <p className="hint">{t('El mapa lo elige el anfitrión.', 'The host picks the map.')}</p>}
-        </Modal>
-      )}
     </section>
   );
 }
 
-export function SettingsFields({ s, onChange, disabled }: { s: RoomSettings; onChange: (p: Partial<RoomSettings>) => void; disabled?: boolean }) {
+/** Todos los mapas en grande. Reemplaza el contenido del panel (no abre otra ventana encima). */
+function AllMaps({ value, onChange, disabled, onBack }: { value: CourseId; onChange: (c: CourseId) => void; disabled?: boolean; onBack: () => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = list.current?.querySelector<HTMLElement>('.selected');
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'nearest' });
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onBack();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [onBack]);
+  return (
+    <div className="all-maps">
+      <div className="form-head">
+        <button type="button" className="icon-btn" onClick={onBack} aria-label={t('Volver', 'Back')}>
+          ←
+        </button>
+        <h2>{t('Todos los mapas', 'All maps')}</h2>
+        <span className="muted">{COURSE_LIST.length}</span>
+      </div>
+      {disabled && <p className="hint">{t('El mapa lo elige el anfitrión.', 'The host picks the map.')}</p>}
+      <div className="course-gallery" ref={list}>
+        {COURSE_LIST.map((c) => (
+          <CourseCard
+            key={c.id}
+            c={c}
+            big
+            selected={c.id === value}
+            disabled={disabled}
+            onPick={() => {
+              play('ui', 0.5);
+              onChange(c.id);
+              onBack();
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Panel con la configuración de la partida. "Ver todos los mapas" cambia lo que muestra este
+ * mismo panel y la flecha vuelve. Lo usan Crear sala y la sala de espera.
+ */
+export function SettingsPanel({ className, s, onChange, disabled, children }: {
+  className: string;
+  s: RoomSettings;
+  onChange: (p: Partial<RoomSettings>) => void;
+  disabled?: boolean;
+  /** Recibe los campos ya armados y los ubica entre su encabezado y sus botones. */
+  children: (fields: ReactNode) => ReactNode;
+}) {
+  const [maps, setMaps] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const back = useCallback(() => {
+    setMaps(false);
+    // el foco vuelve al botón que abrió la lista
+    requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[data-all-maps]')?.focus({ preventScroll: true }));
+  }, []);
+  return (
+    <div className={`panel ${className}${maps ? ' show-maps' : ''}`} ref={panel}>
+      {maps ? (
+        <AllMaps value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} onBack={back} />
+      ) : (
+        children(<SettingsFields s={s} onChange={onChange} disabled={disabled} onAllMaps={() => setMaps(true)} />)
+      )}
+    </div>
+  );
+}
+
+function SettingsFields({ s, onChange, disabled, onAllMaps }: { s: RoomSettings; onChange: (p: Partial<RoomSettings>) => void; disabled?: boolean; onAllMaps: () => void }) {
   const course = getCourse(s.courseId);
   const maxHoles = Math.min(RULES.maxHoles, course.holes.length);
   const minHoles = Math.min(RULES.minHoles, maxHoles);
@@ -197,7 +251,7 @@ export function SettingsFields({ s, onChange, disabled }: { s: RoomSettings; onC
   const short = s.timeLimit < advised;
   return (
     <>
-    <CoursePicker value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} />
+    <CoursePicker value={s.courseId} onChange={(courseId) => onChange({ courseId })} disabled={disabled} onAll={onAllMaps} />
     <div className="form-grid">
       <label>{t('Hoyos', 'Holes')}</label>
       <div className="row">
@@ -266,25 +320,32 @@ export function CreateRoom() {
   const error = useApp((s) => s.error);
   const [settings, setSettings] = useState<RoomSettings>({ ...DEFAULT_SETTINGS });
   const [password, setPassword] = useState('');
+  // el mapa elegido se ve de fondo
+  useEffect(() => set({ previewCourse: settings.courseId }), [set, settings.courseId]);
+  useEffect(() => () => set({ previewCourse: null }), [set]);
   return (
     <div className="screen form-screen">
-      <div className="panel form-card">
-        <div className="form-head">
-          <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null })} aria-label={t('Volver', 'Back')}>
-            ←
-          </button>
-          <h2>{t('Crear sala', 'Create room')}</h2>
-        </div>
-        <SettingsFields s={settings} onChange={(p) => setSettings((s) => ({ ...s, ...p }))} />
-        <div className="form-grid">
-          <label>{t('Contraseña (opcional)', 'Password (optional)')}</label>
-          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('Sin contraseña', 'No password')} maxLength={32} autoComplete="off" />
-        </div>
-        {error && <div className="error">{error}</div>}
-        <button className="btn primary big wide" onClick={() => createRoom(settings, password)}>
-          {t('Crear y entrar', 'Create and enter')}
-        </button>
-      </div>
+      <SettingsPanel className="form-card" s={settings} onChange={(p) => setSettings((s) => ({ ...s, ...p }))}>
+        {(fields) => (
+          <>
+            <div className="form-head">
+              <button className="icon-btn" onClick={() => set({ screen: 'menu', error: null })} aria-label={t('Volver', 'Back')}>
+                ←
+              </button>
+              <h2>{t('Crear sala', 'Create room')}</h2>
+            </div>
+            {fields}
+            <div className="form-grid">
+              <label>{t('Contraseña (opcional)', 'Password (optional)')}</label>
+              <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('Sin contraseña', 'No password')} maxLength={32} autoComplete="off" />
+            </div>
+            {error && <div className="error">{error}</div>}
+            <button className="btn primary big wide" onClick={() => createRoom(settings, password)}>
+              {t('Crear y entrar', 'Create and enter')}
+            </button>
+          </>
+        )}
+      </SettingsPanel>
       <ConnectingOverlay />
     </div>
   );

@@ -30,6 +30,8 @@ export const view = {
     lastShotPower: 0,
     lastShotAt: 0,
   },
+  /** Giro con teclas o botones: velocidades actuales (rad/s) y cuánto hace que se mantiene. */
+  turn: { yaw: 0, pitch: 0, dir: 0, held: 0 },
   camDrag: { active: false, x: 0, y: 0 },
   /** Clave del hoyo para el que ya se inicializó la cámara. */
   holeKey: '',
@@ -56,6 +58,36 @@ export function yawFromDir(dx: number, dz: number): number {
   return Math.atan2(-dx, -dz);
 }
 
+const held = (...codes: string[]) => (codes.some((c) => view.keys.has(c)) ? 1 : 0);
+
+/** Giro con teclas (rad/s): de `slow` a `fast` en `ramp` segundos manteniendo apretado. */
+const TURN = { slow: 0.3, fast: 2, ramp: 1.15, grip: 11, brake: 17 };
+
+/**
+ * Girar e inclinar la cámara con A/D, W/S, flechas o los botones táctiles. Un toque corto mueve
+ * cerca de un grado (para apuntar fino); manteniendo acelera de a poco y al soltar frena suave.
+ * Con el tiro cargado gira a un tercio de velocidad.
+ */
+export function stepTurn(dt: number, sensitivity = 1, tilt = true) {
+  const t = view.turn;
+  const dir = held('ArrowLeft', 'KeyA') - held('ArrowRight', 'KeyD');
+  if (dir !== t.dir) {
+    t.dir = dir;
+    t.held = 0;
+  }
+  if (dir) t.held += dt;
+  const k = Math.min(1, t.held / TURN.ramp);
+  const speed = (TURN.slow + (TURN.fast - TURN.slow) * k * k * (3 - 2 * k)) * (view.aim.charging ? 0.35 : 1);
+  t.yaw += (dir * speed - t.yaw) * (1 - Math.exp(-dt * (dir ? TURN.grip : TURN.brake)));
+  if (!dir && Math.abs(t.yaw) < 0.002) t.yaw = 0;
+  view.yaw += t.yaw * dt * sensitivity;
+
+  const up = tilt ? held('ArrowUp', 'KeyW') - held('ArrowDown', 'KeyS') : 0;
+  t.pitch += (up * 0.8 - t.pitch) * (1 - Math.exp(-dt * 9));
+  if (!up && Math.abs(t.pitch) < 0.002) t.pitch = 0;
+  view.pitch = Math.min(1.35, Math.max(0.08, view.pitch - t.pitch * dt));
+}
+
 /**
  * Tiro con Espacio (o A): la potencia arranca en 0 y la manejan W/S (o flechas / stick).
  * Un toque corto mueve ~1 %; manteniendo acelera y va de 0 a 100 % en poco más de un segundo.
@@ -71,7 +103,6 @@ export function startKeyAim() {
 export function stepKeyAim(dt: number) {
   const a = view.aim;
   if (!a.charging || a.source !== 'key') return;
-  const held = (...codes: string[]) => (codes.some((c) => view.keys.has(c)) ? 1 : 0);
   const dir = Math.min(1, Math.max(-1, held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + a.padDir));
   if (!dir) {
     a.ramp = 0;

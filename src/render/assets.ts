@@ -2,7 +2,6 @@
 // hash a dist/assets, así funcionan bajo cualquier subcarpeta (Pages). Cada uno se carga una
 // sola vez por tamaño y se comparte entre hoyos. Los hooks suspenden hasta que están listos.
 
-import { useLoader } from '@react-three/fiber';
 import { use } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -57,6 +56,18 @@ export type PlantName = 'fir' | 'fir2' | 'jac' | 'oak' | 'bush' | 'bush2' | 'mea
 export const MODELS = { deadTreeTrunk, fern, boulderA, boulderB, quiverTree, mossRocks, stump } as const;
 export type ModelName = keyof typeof MODELS;
 
+/** Promesa que anota su resultado: `use()` lo lee en el momento, sin suspender un instante. */
+type Known<T> = Promise<T> & { status?: 'fulfilled'; value?: T };
+function mark<T>(p: Known<T>, v: T): Promise<T> {
+  p.status = 'fulfilled';
+  p.value = v;
+  return p;
+}
+function settled<T>(p: Promise<T>): Promise<T> {
+  p.then((v) => mark(p, v), () => {});
+  return p;
+}
+
 const cache = new Map<string, Promise<THREE.Texture>>();
 
 /** Textura desde una URL, achicada a `size` si es más grande (menos memoria en calidades bajas). */
@@ -80,7 +91,7 @@ function loadTexture(url: string, size: number, setup: (t: THREE.Texture) => voi
       t.needsUpdate = true;
       return t;
     })();
-    p.catch(() => cache.delete(key));
+    settled(p).catch(() => cache.delete(key));
     cache.set(key, p);
   }
   return p;
@@ -110,7 +121,7 @@ function loadSurf(name: SurfName, q: Quality): Promise<Surf> {
       loadTexture(SURFACE_URLS[name], q.texSize, tiled(q, true)),
       q.normals ? loadTexture(SURFACE_URLS[`${name}_n`], q.texSize, tiled(q, false)) : undefined,
     ]).then(([map, nor]) => ({ name, map, nor, mean: SURF_MEAN[name] }));
-    p.catch(() => surfCache.delete(key));
+    settled(p).catch(() => surfCache.delete(key));
     surfCache.set(key, p);
   }
   return p;
@@ -123,8 +134,11 @@ export function useSurfs<N extends SurfName>(names: readonly N[], q: Quality): R
   const key = `${uniq.join()}|${q.texSize}|${q.normals}`;
   let p = setCache.get(key);
   if (!p) {
-    p = Promise.all(uniq.map((n) => loadSurf(n, q))).then((l) => Object.fromEntries(l.map((s) => [s.name, s])));
-    p.catch(() => setCache.delete(key));
+    const list = uniq.map((n) => loadSurf(n, q) as Known<Surf>);
+    const pack = (l: Surf[]) => Object.fromEntries(l.map((s) => [s.name, s]));
+    const ready = list.every((s) => s.status === 'fulfilled') ? pack(list.map((s) => s.value!)) : null;
+    p = ready ? mark(Promise.resolve(ready), ready) : Promise.all(list).then(pack);
+    settled(p).catch(() => setCache.delete(key));
     setCache.set(key, p);
   }
   return use(p) as Record<N, Surf>;
@@ -151,8 +165,18 @@ export function useSkyTexture(id: string, q: Quality): THREE.Texture {
   return use(loadSky(id, q));
 }
 
+const modelCache = new Map<ModelName, Promise<GLTF>>();
+function loadModel(name: ModelName): Promise<GLTF> {
+  let p = modelCache.get(name);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(MODELS[name]);
+    settled(p).catch(() => modelCache.delete(name));
+    modelCache.set(name, p);
+  }
+  return p;
+}
 export function useModel(name: ModelName): GLTF {
-  return useLoader(GLTFLoader, MODELS[name]);
+  return use(loadModel(name));
 }
 
 /** Todas las mallas de un modelo (con su transformación horneada) para usar en InstancedMesh. */
@@ -177,12 +201,18 @@ const THEME_ASSETS: Record<ThemeId, { surfs: SurfName[]; plants: PlantName[]; mo
   cumbres: { surfs: ['turf', 'snow', 'ice', 'pebbles', 'greyCliff', 'bark'], plants: ['fir', 'fir2'], models: ['boulderA', 'boulderB', 'deadTreeTrunk'] },
 };
 
+/** Todo lo que baja un tema, para esperar a que esté (pantalla de carga) o mostrar el avance. */
+export function themeAssets(id: ThemeId, q: Quality): Promise<unknown>[] {
+  const a = THEME_ASSETS[id];
+  return [
+    ...a.surfs.map((s) => loadSurf(s, q)),
+    ...a.plants.map((s) => loadPlant(s, q)),
+    ...a.models.map(loadModel),
+    ...(SKY_URLS[id] ? [loadSky(id, q)] : []),
+  ];
+}
+
 /** Precarga los assets de un tema para que el cambio de hoyo no tenga saltos. */
 export function preloadThemeAssets(theme: { id: ThemeId }, q: Quality) {
-  const a = THEME_ASSETS[theme.id];
-  const quiet = (p: Promise<unknown>) => void p.catch(() => {});
-  a.surfs.forEach((s) => quiet(loadSurf(s, q)));
-  a.plants.forEach((s) => quiet(loadPlant(s, q)));
-  if (SKY_URLS[theme.id]) quiet(loadSky(theme.id, q));
-  for (const m of a.models) useLoader.preload(GLTFLoader, MODELS[m]);
+  for (const p of themeAssets(theme.id, q)) p.catch(() => {});
 }

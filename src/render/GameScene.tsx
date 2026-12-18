@@ -1,6 +1,5 @@
-// Canvas 3D de la partida. Se vuelve a montar la escena en cada hoyo (key = hole.key).
+// La partida en 3D. Se vuelve a montar la escena en cada hoyo (key = hole.key).
 
-import { Canvas } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import { getCourse } from '../game/levels/courses';
 import type { ClientController, HoleInfo } from '../game/match/ClientController';
@@ -9,10 +8,8 @@ import { AimGuide } from './AimGuide';
 import { Balls } from './Balls';
 import { CameraRig } from './CameraRig';
 import { useGameControls } from './controls';
-import { EventEffects, Particles } from './Effects';
-import { PerfWatch } from './PerfWatch';
-import { Post } from './Post';
-import { useDpr, useQuality, type Quality } from './quality';
+import { EventEffects } from './Effects';
+import type { Quality } from './quality';
 import { THEMES } from './theme';
 import { TutorialBeacon } from './TutorialBeacon';
 import { World } from './World';
@@ -39,31 +36,20 @@ function HoleScene({ client, hole, q }: { client: ClientController; hole: HoleIn
       <AimGuide client={client} layout={hole.layout} />
       <CameraRig client={client} layout={hole.layout} holeKey={hole.key} />
       {room?.settings.tutorial && <TutorialBeacon layout={hole.layout} />}
-      <Particles />
       <EventEffects client={client} cup={cup} theme={theme} />
-      <Post theme={theme} q={q} />
     </>
   );
 }
 
-export function GameCanvas({ client }: { client: ClientController }) {
+/** El hoyo que se está jugando (dentro del canvas de `Stage`). */
+export function GameHole({ client, q }: { client: ClientController; q: Quality }) {
   const hole = useHole(client);
-  const q = useQuality();
-  const dpr = useDpr(q);
+  return hole && <HoleScene key={hole.key} client={client} hole={hole} q={q} />;
+}
+
+/** Capa transparente encima del canvas que recibe el mouse, los dedos y el teclado. */
+export function GameInput({ client }: { client: ClientController }) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useGameControls(client, el);
-  return (
-    <div ref={setEl} className="game-canvas">
-      <Canvas
-        key={q.id}
-        shadows={q.shadowMap ? 'percentage' : false}
-        dpr={dpr}
-        camera={{ fov: 55, near: 0.1, far: 900, position: [0, 12, 12] }}
-        gl={{ antialias: !q.post, powerPreference: 'high-performance' }}
-      >
-        <PerfWatch />
-        {hole && <HoleScene key={hole.key} client={client} hole={hole} q={q} />}
-      </Canvas>
-    </div>
-  );
+  return <div ref={setEl} className="game-input" />;
 }

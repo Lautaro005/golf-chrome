@@ -6,7 +6,7 @@ import { ballName } from '../i18n/game';
 import { useApp } from '../state/store';
 import { copyText, inviteLink, leaveRoom, roomPassword } from './actions';
 import { BallCarousel, BallIcon, slotColor } from './common';
-import { SettingsFields } from './Menu';
+import { SettingsPanel } from './Menu';
 
 export function Lobby() {
   const room = useApp((s) => s.room);
@@ -66,28 +66,32 @@ export function Lobby() {
           </div>
         </div>
 
-        <div className="panel lobby-settings">
-          <h3>{t('Configuración', 'Match settings')} {isHost ? '' : <span className="muted">{t('(la elige el anfitrión)', '(chosen by the host)')}</span>}</h3>
-          <SettingsFields s={room.settings} disabled={!isHost} onChange={(p) => session.host?.updateSettings(p)} />
-          <div className="lobby-actions">
-            <button className="btn ghost" onClick={leaveRoom}>
-              {t('Salir', 'Leave')}
-            </button>
-            {isHost ? (
-              <button
-                className="btn primary big"
-                onClick={() => {
-                  play('go', 0.7);
-                  session.host?.startMatch();
-                }}
-              >
-                {t('Empezar partida', 'Start match')}
-              </button>
-            ) : (
-              <div className="waiting">{t('Esperando que el anfitrión empiece…', 'Waiting for the host to start…')}</div>
-            )}
-          </div>
-        </div>
+        <SettingsPanel className="lobby-settings" s={room.settings} disabled={!isHost} onChange={(p) => session.host?.updateSettings(p)}>
+          {(fields) => (
+            <>
+              <h3>{t('Configuración', 'Match settings')} {isHost ? '' : <span className="muted">{t('(la elige el anfitrión)', '(chosen by the host)')}</span>}</h3>
+              {fields}
+              <div className="lobby-actions">
+                <button className="btn ghost" onClick={leaveRoom}>
+                  {t('Salir', 'Leave')}
+                </button>
+                {isHost ? (
+                  <button
+                    className="btn primary big"
+                    onClick={() => {
+                      play('go', 0.7);
+                      session.host?.startMatch();
+                    }}
+                  >
+                    {t('Empezar partida', 'Start match')}
+                  </button>
+                ) : (
+                  <div className="waiting">{t('Esperando que el anfitrión empiece…', 'Waiting for the host to start…')}</div>
+                )}
+              </div>
+            </>
+          )}
+        </SettingsPanel>
       </div>
     </div>
   );

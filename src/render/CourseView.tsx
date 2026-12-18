@@ -1,7 +1,7 @@
 // Dibuja un hoyo completo a partir de HoleLayout + HoleGeometry. Los obstáculos móviles se
 // posicionan cada frame con `getTime()` (tiempo de simulación interpolado del host).
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from './active';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

@@ -36,6 +36,10 @@ function emit(p: Omit<P, 'life'> & { life?: number }) {
 const tmpC = new THREE.Color();
 
 export const fx = {
+  clear() {
+    pool.length = 0;
+    head = 0;
+  },
   confetti(x: number, y: number, z: number, n = 90) {
     const cols = ['#ff4d6d', '#ffd23f', '#3bceac', '#4d9de0', '#ffffff', '#c77dff', '#ff8c42'];
     for (let i = 0; i < n; i++) {
@@ -74,10 +78,7 @@ export function Particles() {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const o = useMemo(() => new THREE.Object3D(), []);
   const col = useMemo(() => new THREE.Color(), []);
-  useEffect(() => () => {
-    pool.length = 0;
-    head = 0;
-  }, []);
+  useEffect(() => fx.clear, []);
   useFrame((_, dtRaw) => {
     const m = mesh.current;
     if (!m) return;

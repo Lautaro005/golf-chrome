@@ -2,7 +2,7 @@
 // hay una copa de verdad (borde de tierra, vaso blanco, fondo) y la bandera es una tela que
 // flamea con el número del hoyo en las dos caras.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from './active';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { PHYS } from '../game/constants';

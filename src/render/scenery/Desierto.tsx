@@ -1,7 +1,7 @@
 // Escenario "Desierto": la cancha es una meseta de arenisca roja entre dunas, con saguaros,
 // árboles carcaj, matas secas, rocas, plantas rodadoras, polvo y mesetas a lo lejos.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from '../active';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

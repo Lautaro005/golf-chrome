@@ -3,7 +3,7 @@
 //    volumen desde cualquier ángulo (también desde la vista aérea) con ~50 triángulos;
 //  - matas de pasto y flores: tres planos que se abren y eligen su dibujo dentro de un atlas.
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame } from './active';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { usePlant, type PlantName } from './assets';
