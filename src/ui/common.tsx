@@ -52,6 +52,7 @@ export function slotColor(slot: number) {
  */
 export function Carousel({ children, selected, label, className }: { children: ReactNode; selected?: number; label: string; className?: string }) {
   const track = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
   const [edges, setEdges] = useState({ start: true, end: true });
   const update = useCallback(() => {
     const el = track.current;
@@ -73,7 +74,8 @@ export function Carousel({ children, selected, label, className }: { children: R
     // si no se ve entero, al centro: pegado al borde lo tapa el difuminado
     const pad = 12;
     const left = item.offsetLeft - el.scrollLeft;
-    if (left < pad || left + item.offsetWidth > el.clientWidth - pad) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2, behavior: 'smooth' });
+    if (left < pad || left + item.offsetWidth > el.clientWidth - pad) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2, behavior: placed.current ? 'smooth' : 'instant' });
+    placed.current = true; // al aparecer va directo; después se desliza
   }, [selected]);
   const page = (dir: number) => {
     const el = track.current;

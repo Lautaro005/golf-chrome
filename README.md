@@ -2,7 +2,7 @@
 
 # ⛳ Golf Chrome
 
-**Minigolf 3D multijugador en el navegador.** Sin instalar nada, sin cuentas y sin servidores: armás una sala, pasás el link y a jugar.
+**Minigolf 3D multijugador en el navegador.** Sin instalar nada y sin cuentas: armás una sala, pasás el link y a jugar.
 
 [![Página](https://github.com/Lautaro005/golf-chrome/actions/workflows/pages.yml/badge.svg)](https://github.com/Lautaro005/golf-chrome/actions/workflows/pages.yml)
 [![Última versión](https://img.shields.io/github/v/release/Lautaro005/golf-chrome?label=versi%C3%B3n)](https://github.com/Lautaro005/golf-chrome/releases/latest)
@@ -27,12 +27,12 @@
   - 🌋 **Isla del Volcán**: una isla tropical en erupción, con cañones, toboganes, géiseres, péndulos, rocas que ruedan, discos giratorios y bombas de lava (par 7 a 9).
 - **Hoyos largos con atajos de trickshot** en Bosque y Cañón: rampas que vuelan sobre quebradas, trampolines, flechas y portales. El camino seguro siempre existe; el atajo ahorra golpes si sale.
 - **Escenarios con modelos, cielos y texturas reales** (CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com)), pasto con volumen, agua con espuma, árboles que se mueven con el viento y una bandera de tela que flamea.
-- **Cuatro niveles de calidad gráfica** (Baja, Media, Alta y Ultra) y uno automático que se adapta a tu equipo.
+- **Cuatro niveles de calidad gráfica** (Baja, Media, Alta y Ultra) y uno automático que se adapta a tu equipo. Se cambian en cualquier momento, también en plena partida, sin volver a cargar.
 - **En español y en inglés:** arranca en el idioma del navegador y se cambia en Ajustes.
 - **Partidas de 9 a 25 hoyos**, en orden o al azar, con **1:30 por hoyo** (lo elige el anfitrión; la sala avisa si puede quedar corto para el mapa).
 - **Modo espectador:** cuando embocás, mirás a los que siguen jugando. En el hoyo siguiente todos vuelven a jugar.
 - **Tabla de puntajes** (Tab), resultados de cada hoyo y podio al final.
-- **10 estilos de pelota** y el nombre de cada jugador sobre su pelota.
+- **30 estilos de pelota** y el nombre de cada jugador sobre su pelota.
 - **Tutorial guiado** ("Cómo jugar" → "Jugar tutorial"): un hoyo que te enseña todo, paso a paso.
 - **Se juega con mouse y teclado, en el celular o con joystick.** Las ayudas en pantalla cambian según lo que uses.
 
@@ -93,14 +93,14 @@ En **Ajustes** hay tres secciones: General (idioma y volumen), Gráficos (calida
 
 Es una página estática: no hay servidor del juego.
 
-- **Conexión:** los jugadores se encuentran a través de relays públicos (Nostr) con [Trystero](https://github.com/dmotz/trystero). Después la partida va **directo entre navegadores** por WebRTC.
+- **Conexión:** los jugadores se encuentran a través de relays públicos (Nostr) con [Trystero](https://github.com/dmotz/trystero). Después la partida va **directo entre navegadores** por WebRTC. Si las dos redes no se pueden conectar directo, pasa cifrada por un relay público (MQTT): la sala lo marca con "por relay" y los tiros se ven con algo más de medio segundo de demora.
 - **Física:** el navegador del **anfitrión** corre la física ([Rapier](https://rapier.rs/)) y manda el estado 20 veces por segundo. Los demás mandan sus tiros y ven la partida interpolada.
 - **Gráficos:** [three.js](https://threejs.org/) con [React Three Fiber](https://r3f.docs.pmnd.rs/). Cielos, texturas, rocas y plantas son assets CC0 de [Poly Haven](https://polyhaven.com) y [ambientCG](https://ambientcg.com) optimizados para la web (lista en [src/assets/CREDITS.md](src/assets/CREDITS.md)). Los hongos, cactus, palmeras, montañas, el volcán, el agua y el movimiento de la lava se generan por código. Los sonidos se sintetizan en el momento, sin archivos de audio.
 
 **Límites:**
 - Si el anfitrión se va, la partida termina.
-- En redes con NAT muy estricto (algunas redes de empresas o facultades) puede no conectar, porque no hay servidor TURN.
-- Los demás jugadores pueden ver tu dirección IP, como en cualquier juego P2P.
+- Los relays son servicios públicos y gratuitos de terceros. Si están caídos o tu red los bloquea (algunas empresas o facultades), puede no conectar.
+- Con conexión directa, los demás jugadores pueden ver tu dirección IP, como en cualquier juego P2P.
 
 Más detalles en [SECURITY.md](SECURITY.md).
 
@@ -128,6 +128,7 @@ Se abre en http://localhost:5199.
 
 Para probar:
 - **Multijugador en una sola compu:** abrí `http://localhost:5199/?net=local` en dos pestañas. Una crea la sala y la otra abre el link de invitación.
+- **Conexión por relay:** con `?net=relay` en la URL no se intenta la conexión directa, como si las redes no pudieran verse.
 - **Herramientas de prueba:** con `?debug` en la URL (por ejemplo `?net=local&debug`) quedan disponibles en la consola del navegador para mover pelotas, cerrar hoyos o tirar.
 
 La documentación técnica (arquitectura, formato de los hoyos, cómo agregar mapas o pelotas) está en [CLAUDE.md](CLAUDE.md).
@@ -140,7 +141,7 @@ src/
     levels/courses/   los 25 hoyos de cada mapa, dibujados en ASCII
   assets/    modelos (.glb), cielos, texturas y plantas (.webp) CC0, con sus créditos
   i18n/      idiomas: español e inglés
-  net/       conexión: Trystero (online), BroadcastChannel (?net=local) y sesión host/cliente
+  net/       conexión: directa (Trystero), por relay (MQTT), entre pestañas (?net=local) y sesión host/cliente
   render/    escena 3D con React Three Fiber
     scenery/  escenarios: árboles, cactus y modelos instanciados, suelo, partículas
   ui/        menú, sala, HUD y tablas

@@ -30,6 +30,9 @@ Golf Chrome no tiene servidor propio ni cuentas. Todo pasa en los navegadores de
   - **Sala sin contraseña:** cualquiera que sepa el código puede entrar.
   - **Sala con contraseña:** la clave de cifrado sale de la contraseña (PBKDF2). Sin ella no se puede leer la señalización ni entrar.
 - **Durante la partida:** el tráfico va directo entre navegadores por WebRTC, cifrado con DTLS. Como es P2P, **los demás jugadores pueden ver tu dirección IP**. Es igual en cualquier juego P2P.
+- **Si no hay conexión directa:** la partida pasa por brokers públicos de MQTT (HiveMQ y EMQX). Cada mensaje va cifrado con AES-256-GCM, con una clave que sale del código y la contraseña de la sala (PBKDF2). Los que llegan repetidos se descartan.
+  - El navegador se conecta a esos brokers siempre que abrís o buscás una sala online, aunque después se use el camino directo. Ven tu IP y cuándo y cuánto mandás, pero no el contenido.
+  - Todos los de la sala comparten la misma clave. Por este camino, alguien que tenga el código y la contraseña podría hacerse pasar por otro jugador. En una sala sin contraseña alcanza con el código: si te importa, ponele una.
 - **Link de invitación:** la contraseña viaja en el fragmento (`#join=CODIGO&pw=...`). El navegador nunca manda esa parte al servidor que sirve la página, y el juego la borra de la barra de direcciones apenas la lee. Igual, quien tenga el link tiene la contraseña: compartilo solo con quien quieras invitar.
 - **El anfitrión es la autoridad:** su navegador corre la física y decide los puntajes. Valida lo que mandan los invitados: limpia los nombres, controla la frecuencia de tiros y mensajes y descarta valores inválidos. Los nombres siempre se muestran como texto, nunca como HTML.
 - **No hay anti-trampas:** un anfitrión con el código modificado puede alterar la partida. Jugá con gente de confianza.
@@ -38,7 +41,7 @@ Golf Chrome no tiene servidor propio ni cuentas. Todo pasa en los navegadores de
 ## Fuera de alcance
 
 - Trampas de un anfitrión que modificó su copia del juego (ver arriba).
-- Que los demás jugadores vean tu IP. Es inherente a WebRTC P2P.
-- Caídas, bloqueos o lo que registren los relays públicos de Nostr. Son servicios de terceros.
+- Que los demás jugadores vean tu IP en una conexión directa. Es inherente a WebRTC P2P.
+- Caídas, bloqueos o lo que registren los relays públicos de Nostr y los brokers públicos de MQTT. Son servicios de terceros.
 - Vulnerabilidades de los navegadores o de las dependencias (three.js, Rapier, Trystero, React). Reportalas en sus proyectos. Si afectan a Golf Chrome de una forma concreta, avisá igual por acá.
 - Ataques de denegación de servicio contra la página de GitHub Pages.
