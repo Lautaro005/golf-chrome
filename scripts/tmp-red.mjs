@@ -21,6 +21,13 @@ for (const mode of ['normal', 'sin camino directo']) {
   }, mode !== 'normal');
   await page.goto(`http://localhost:4173/?debug#join=${code}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.golf && [...document.querySelectorAll('button')].some((b) => /^(Unirse|Entrar)$/.test(b.textContent.trim())), { timeout: 60000 });
+  await page.waitForFunction(() => document.getElementById('splash').hidden, { timeout: 120000 });
+  await page.evaluate(() => {
+    golf.three.setFrameloop('never');
+    window.tareas = 0;
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.tareas += e.duration))).observe({ entryTypes: ['longtask'] });
+  });
+  await sleep(1500);
   const t0 = Date.now();
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^(Unirse|Entrar)$/.test(b.textContent.trim())).click());
   await page.waitForFunction(() => golf.session()?.client.me || golf.store.getState().error, { timeout: 60000, polling: 50 }).catch(() => {});
@@ -31,7 +38,7 @@ for (const mode of ['normal', 'sin camino directo']) {
     const r = golf.store.getState().room;
     return s && r ? { jugadores: r.players.map((p) => p.name), fase: r.phase, camino: s.transport.linkOf?.(r.players.find((p) => p.isHost).id), golpes: r.cur[s.client.me?.id]?.strokes } : { error: golf.store.getState().error };
   });
-  console.log(`${mode}: ${ms} ms`, JSON.stringify(await state()));
+  console.log(`${mode}: ${ms} ms (ocupado ${Math.round(await page.evaluate(() => window.tareas))} ms)`, JSON.stringify(await state()));
   if ((await state()).error) { bad++; continue; }
   await page.waitForFunction(() => golf.store.getState().room?.phase === 'play', { timeout: 60000, polling: 50 });
   await sleep(1500);
