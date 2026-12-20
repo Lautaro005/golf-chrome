@@ -70,10 +70,10 @@ export function Carousel({ children, selected, label, className }: { children: R
     const el = track.current;
     const item = selected !== undefined && selected >= 0 ? (el?.children[selected] as HTMLElement | undefined) : undefined;
     if (!el || !item) return;
+    // si no se ve entero, al centro: pegado al borde lo tapa el difuminado
     const pad = 12;
-    if (item.offsetLeft < el.scrollLeft + pad) el.scrollTo({ left: item.offsetLeft - pad, behavior: 'smooth' });
-    else if (item.offsetLeft + item.offsetWidth > el.scrollLeft + el.clientWidth - pad)
-      el.scrollTo({ left: item.offsetLeft + item.offsetWidth - el.clientWidth + pad, behavior: 'smooth' });
+    const left = item.offsetLeft - el.scrollLeft;
+    if (left < pad || left + item.offsetWidth > el.clientWidth - pad) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.offsetWidth) / 2, behavior: 'smooth' });
   }, [selected]);
   const page = (dir: number) => {
     const el = track.current;

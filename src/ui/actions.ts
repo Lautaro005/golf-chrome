@@ -13,7 +13,9 @@ function endText(reason: EndReason): string | null {
     case 'host-left':
       return t('El anfitrión cerró la sala.', 'The host closed the room.');
     case 'not-found':
-      return t('No se encontró la sala. Revisá el código (y la contraseña) o pedí un link nuevo.', 'Room not found. Check the code (and the password) or ask for a new link.');
+      return t('No se encontró la sala. Revisá el código (y la contraseña) y que quien la creó siga con el juego abierto.', 'Room not found. Check the code (and the password), and that whoever created it still has the game open.');
+    case 'unreachable':
+      return t('No se pudo salir a internet para buscar la sala. Revisá tu conexión o probá con otra red.', 'Could not reach the internet to look for the room. Check your connection or try another network.');
     case 'full':
       return t('La sala está llena.', 'The room is full.');
     case 'version':
@@ -25,14 +27,15 @@ function endText(reason: EndReason): string | null {
   }
 }
 
-/** Modo de red según la URL: ?net=local usa BroadcastChannel (pestañas del mismo navegador). */
+/** Modo de red según la URL: ?net=local (pestañas del mismo navegador) o ?net=relay (sin conexión directa). */
 export function netModeFromUrl(): NetMode {
   const p = new URLSearchParams(location.search).get('net');
-  return p === 'local' ? 'local' : 'online';
+  return p === 'local' || p === 'relay' ? p : 'online';
 }
 
 export function inviteLink(code: string, password?: string): string {
-  const base = location.origin + location.pathname + location.search;
+  const mode = netModeFromUrl();
+  const base = location.origin + location.pathname + (mode === 'online' ? '' : '?net=' + mode);
   const pw = password ? '&pw=' + encodeURIComponent(password) : '';
   return `${base}#join=${encodeURIComponent(code)}${pw}`;
 }

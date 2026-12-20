@@ -1,11 +1,13 @@
-// Abstracción de transporte. El juego habla con `Transport` y no sabe si debajo hay
-// Trystero (WebRTC P2P), BroadcastChannel (pestañas del mismo navegador), nada (solo) o
-// un hub en memoria (tests).
+// Abstracción de transporte. El juego habla con `Transport` y no sabe si debajo hay internet
+// (`online.ts`: directo con Trystero o por relay), BroadcastChannel (pestañas del mismo
+// navegador), nada (solo) o un hub en memoria (tests).
 
 import type { Channel } from '../game/match/protocol';
 import { startTicker } from './ticker';
 
-export type TransportKind = 'trystero' | 'broadcast' | 'offline' | 'memory';
+export type TransportKind = 'online' | 'trystero' | 'relay' | 'broadcast' | 'offline' | 'memory';
+/** Cómo le llegan los mensajes a otro jugador: derecho a su navegador o pasando por un relay. */
+export type LinkKind = 'direct' | 'relay';
 
 export interface Transport {
   readonly kind: TransportKind;
@@ -17,6 +19,9 @@ export interface Transport {
   onPeerLeave(cb: (id: string) => void): void;
   peers(): string[];
   leave(): void;
+  /** Sólo por internet: por dónde se habla con un jugador, y si hay alguna salida a la red. */
+  linkOf?(id: string): LinkKind | null;
+  readonly reachable?: boolean;
 }
 
 export const CHANNELS: Channel[] = ['hello', 'room', 'snap', 'evt', 'swing', 'reset', 'prof', 'kick', 'chat'];
@@ -29,7 +34,7 @@ export function randomId(len = 12): string {
 }
 
 /** Base con manejo de listeners compartido. */
-abstract class BaseTransport implements Transport {
+export abstract class BaseTransport implements Transport {
   abstract readonly kind: TransportKind;
   abstract readonly selfId: string;
   protected handlers = new Map<Channel, ((data: unknown, from: string) => void)[]>();

@@ -6,7 +6,7 @@ import { use } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ThemeId } from '../game/levels/types';
-import type { Quality } from './quality';
+import type { Quality, QualityId } from './quality';
 
 import deadTreeTrunk from '../assets/models/dead_tree_trunk.glb?url';
 import fern from '../assets/models/fern_02.glb?url';
@@ -77,15 +77,24 @@ function settled<T>(p: Promise<T>): Promise<T> {
   return p;
 }
 
-const cache = new Map<string, Promise<THREE.Texture>>();
+// Todo lo que depende del nivel gráfico se guarda con el nivel adelante en la clave, para poder
+// soltar lo de los niveles que ya no se usan (ver `releaseLevels`).
+const cache = new Map<string, { p: Promise<THREE.Texture>; ctl: AbortController }>();
+
+/** Saca una entrada que falló, salvo que ya la haya reemplazado otra. */
+const forget = <T>(map: Map<string, Promise<T>>, key: string, p: Promise<T>) => () => {
+  if (map.get(key) === p) map.delete(key);
+};
 
 /** Textura desde una URL, achicada a `size` si es más grande (menos memoria en calidades bajas). */
-function loadTexture(url: string, size: number, setup: (t: THREE.Texture) => void): Promise<THREE.Texture> {
-  const key = `${url}|${size}`;
-  let p = cache.get(key);
-  if (!p) {
-    p = (async () => {
-      const blob = await (await fetch(url)).blob();
+function loadTexture(url: string, size: number, q: Quality, setup: (t: THREE.Texture) => void): Promise<THREE.Texture> {
+  const key = `${q.id}|${url}`;
+  const had = cache.get(key);
+  if (had) return had.p;
+  const ctl = new AbortController();
+  const p = settled(
+    (async () => {
+      const blob = await (await fetch(url, { signal: ctl.signal })).blob();
       const opts: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
       let img = await createImageBitmap(blob, opts);
       const k = size / Math.max(img.width, img.height);
@@ -99,10 +108,12 @@ function loadTexture(url: string, size: number, setup: (t: THREE.Texture) => voi
       setup(t);
       t.needsUpdate = true;
       return t;
-    })();
-    settled(p).catch(() => cache.delete(key));
-    cache.set(key, p);
-  }
+    })(),
+  );
+  p.catch(() => {
+    if (cache.get(key)?.p === p) cache.delete(key);
+  });
+  cache.set(key, { p, ctl });
   return p;
 }
 
@@ -123,14 +134,14 @@ export interface Surf {
 
 const surfCache = new Map<string, Promise<Surf>>();
 function loadSurf(name: SurfName, q: Quality): Promise<Surf> {
-  const key = `${name}|${q.texSize}|${q.normals}`;
+  const key = `${q.id}|${name}`;
   let p = surfCache.get(key);
   if (!p) {
     p = Promise.all([
-      loadTexture(SURFACE_URLS[name], q.texSize, tiled(q, true)),
-      q.normals ? loadTexture(SURFACE_URLS[`${name}_n`], q.texSize, tiled(q, false)) : undefined,
+      loadTexture(SURFACE_URLS[name], q.texSize, q, tiled(q, true)),
+      q.normals ? loadTexture(SURFACE_URLS[`${name}_n`], q.texSize, q, tiled(q, false)) : undefined,
     ]).then(([map, nor]) => ({ name, map, nor, mean: SURF_MEAN[name] }));
-    settled(p).catch(() => surfCache.delete(key));
+    settled(p).catch(forget(surfCache, key, p));
     surfCache.set(key, p);
   }
   return p;
@@ -140,21 +151,21 @@ function loadSurf(name: SurfName, q: Quality): Promise<Surf> {
 const setCache = new Map<string, Promise<Record<string, Surf>>>();
 export function useSurfs<N extends SurfName>(names: readonly N[], q: Quality): Record<N, Surf> {
   const uniq = [...new Set(names)].sort();
-  const key = `${uniq.join()}|${q.texSize}|${q.normals}`;
+  const key = `${q.id}|${uniq.join()}`;
   let p = setCache.get(key);
   if (!p) {
     const list = uniq.map((n) => loadSurf(n, q) as Known<Surf>);
     const pack = (l: Surf[]) => Object.fromEntries(l.map((s) => [s.name, s]));
     const ready = list.every((s) => s.status === 'fulfilled') ? pack(list.map((s) => s.value!)) : null;
     p = ready ? mark(Promise.resolve(ready), ready) : Promise.all(list).then(pack);
-    settled(p).catch(() => setCache.delete(key));
+    settled(p).catch(forget(setCache, key, p));
     setCache.set(key, p);
   }
   return use(p) as Record<N, Surf>;
 }
 
 const loadPlant = (name: PlantName, q: Quality) =>
-  loadTexture(PLANT_URLS[name], q.texSize * 2, (t) => {
+  loadTexture(PLANT_URLS[name], q.texSize * 2, q, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = Math.min(4, q.anisotropy);
   });
@@ -164,7 +175,7 @@ export function usePlant(name: PlantName, q: Quality): THREE.Texture {
 }
 
 const loadSky = (id: string, q: Quality) =>
-  loadTexture(SKY_URLS[id], q.texSize * 4, (t) => {
+  loadTexture(SKY_URLS[id], q.texSize * 4, q, (t) => {
     t.wrapS = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearFilter; // sin mipmaps: la costura de 360° no se nota
     t.generateMipmaps = false;
@@ -236,4 +247,16 @@ export function themeAssets(id: ThemeId, q: Quality): Promise<unknown>[] {
 /** Precarga los assets de un tema para que el cambio de hoyo no tenga saltos. */
 export function preloadThemeAssets(theme: { id: ThemeId }, q: Quality) {
   for (const p of themeAssets(theme.id, q)) p.catch(() => {});
+}
+
+/** Suelta las texturas de los niveles gráficos que no están en `keep`, y corta las que seguían bajando. */
+export function releaseLevels(keep: QualityId[]) {
+  const old = (key: string) => !keep.some((id) => key.startsWith(id + '|'));
+  for (const [key, { p, ctl }] of cache) {
+    if (!old(key)) continue;
+    cache.delete(key);
+    ctl.abort();
+    p.then((t) => t.dispose(), () => {});
+  }
+  for (const map of [surfCache, setCache]) for (const key of map.keys()) if (old(key)) map.delete(key);
 }

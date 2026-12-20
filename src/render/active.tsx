@@ -25,25 +25,30 @@ export function useFrame(callback: RenderCallback, priority?: number) {
 /** Cuántas partes de una escena todavía esperan texturas o modelos (ver `World`). */
 export interface Pending {
   n: number;
+  /** La escena que contiene a ésta: también tiene que enterarse. */
+  up?: Pending | null;
 }
 const PendingContext = createContext<Pending | null>(null);
+export const usePending = () => use(PendingContext);
 export function Suspended() {
   const p = use(PendingContext);
   useLayoutEffect(() => {
-    if (!p) return;
-    p.n++;
+    for (let x = p; x; x = x.up ?? null) x.n++;
     return () => {
-      p.n--;
+      for (let x = p; x; x = x.up ?? null) x.n--;
     };
   }, [p]);
   return null;
 }
+
+const SLOT = { slot: true };
 
 /** Una de las escenas del canvas: con `active` apagado no se dibuja ni se actualiza. */
 export function SceneSlot({ active, pending, groupRef, children }: { active: boolean; pending?: Pending; groupRef?: (g: THREE.Group | null) => void; children: ReactNode }) {
   return (
     <group
       visible={active}
+      userData={SLOT}
       ref={(g) => {
         if (g) {
           // three recorre las matrices de todo el árbol aunque no se vea: las ocultas se saltean
