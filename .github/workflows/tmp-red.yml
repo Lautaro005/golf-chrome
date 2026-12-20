@@ -1,0 +1,24 @@
+# TEMPORAL: prueba de salas entre dos redes distintas. Se borra antes del merge.
+name: Prueba de redes
+on:
+  push:
+    branches: [release/0.1.5]
+permissions:
+  contents: read
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save puppeteer-core
+      - run: npm run build
+      - run: |
+          npx vite preview --port 4173 --strictPort &
+          sleep 4
+          node scripts/tmp-red.mjs GOLF-LLV6K
