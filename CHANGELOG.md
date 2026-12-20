@@ -6,6 +6,23 @@ El workflow de versiones copia la sección de cada versión en las notas de su r
 
 ## [Sin publicar]
 
+## [0.1.5] - 2026-12-20
+
+### Agregado
+- **20 pelotas nuevas** (ahora son 30): Luna, Tierra, Gigante gaseoso, Magma, Hielo, Mármol, Madera, Fútbol, Básquet, Tenis, Bola 8, Ojo, Panda, Tigre, Vaquita de San Antonio, Dona, Frutilla, Caramelo, Circuito y Bola de espejos.
+- **Conexión de respaldo:** si dos redes no se pueden conectar directo, la partida pasa sola por un relay público, cifrada. En la sala, ese jugador aparece con la marca "por relay". Se juega igual, con los tiros un poco más demorados.
+
+### Cambiado
+- **Cambiar los gráficos ya no vuelve a cargar todo:** seguís viendo el juego mientras se prepara el nivel nuevo y después cambia de una vez, sin pantalla de carga. En plena partida la pelota, la cámara y el reloj siguen como estaban.
+- "Entrar igual", en la pantalla de carga, ahora entra con los **gráficos en Baja** para que arranque enseguida. Se cambian en Ajustes.
+- Las miniaturas de las pelotas se ven como esferas, y la pelota elegida queda en el centro del carrusel.
+- Los mensajes de error al entrar a una sala distinguen si no se encontró la sala o si no hay salida a internet.
+
+### Corregido
+- **Salas entre redes distintas:** quien entraba con el link desde otra red se quedaba en "Buscando la sala" y terminaba en error.
+- El botón "Entrar igual" aparecía arriba a la derecha y descentrado: ahora está centrado debajo de la barra.
+- Los avisos largos ya no se cortan en pantallas angostas.
+
 ## [0.1.4] - 2026-12-18
 
 ### Agregado
@@ -122,7 +139,9 @@ Primera versión jugable.
 - 10 estilos de pelota y nombre de cada jugador sobre su pelota.
 - Menú con escenario animado, sonidos sintetizados y ajustes de calidad, sonido y control.
 
-[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.3...HEAD
+[Sin publicar]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.4...v0.1.5
+[0.1.4]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Lautaro005/golf-chrome/compare/v0.1.0...v0.1.1

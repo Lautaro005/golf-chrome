@@ -1,4 +1,5 @@
-// La partida en 3D. Se vuelve a montar la escena en cada hoyo (key = hole.key).
+// La partida en 3D. Se vuelve a montar la escena en cada hoyo (key = hole.key) y, si cambian los
+// gráficos, sólo el escenario (ver `World`): las pelotas y la cámara siguen como estaban.
 
 import { useEffect, useState } from 'react';
 import { getCourse } from '../game/levels/courses';
@@ -12,7 +13,7 @@ import { EventEffects } from './Effects';
 import type { Quality } from './quality';
 import { THEMES } from './theme';
 import { TutorialBeacon } from './TutorialBeacon';
-import { World } from './World';
+import { World, type NextLevel } from './World';
 
 /** El hoyo actual del cliente, re-renderizando cuando cambia. */
 export function useHole(client: ClientController): HoleInfo | null {
@@ -24,14 +25,14 @@ export function useHole(client: ClientController): HoleInfo | null {
   return hole;
 }
 
-function HoleScene({ client, hole, q }: { client: ClientController; hole: HoleInfo; q: Quality }) {
+function HoleScene({ client, hole, q, next }: { client: ClientController; hole: HoleInfo; q: Quality; next: NextLevel | null }) {
   const room = useApp((s) => s.room);
   const theme = THEMES[getCourse(room?.settings.courseId ?? 'valle').theme];
   const players = room?.players ?? [];
   const cup = hole.layout.cup;
   return (
     <>
-      <World layout={hole.layout} geo={hole.geo} theme={theme} getTime={() => client.renderTime()} q={q} seed={hole.courseHole + 1} holeNumber={hole.holeIdx + 1} />
+      <World layout={hole.layout} geo={hole.geo} theme={theme} getTime={() => client.renderTime()} q={q} next={next} seed={hole.courseHole + 1} holeNumber={hole.holeIdx + 1} />
       <Balls client={client} players={players} selfId={client.selfId} cup={cup} />
       <AimGuide client={client} layout={hole.layout} />
       <CameraRig client={client} layout={hole.layout} holeKey={hole.key} />
@@ -42,9 +43,9 @@ function HoleScene({ client, hole, q }: { client: ClientController; hole: HoleIn
 }
 
 /** El hoyo que se está jugando (dentro del canvas de `Stage`). */
-export function GameHole({ client, q }: { client: ClientController; q: Quality }) {
+export function GameHole({ client, q, next }: { client: ClientController; q: Quality; next: NextLevel | null }) {
   const hole = useHole(client);
-  return hole && <HoleScene key={hole.key} client={client} hole={hole} q={q} />;
+  return hole && <HoleScene key={hole.key} client={client} hole={hole} q={q} next={next} />;
 }
 
 /** Capa transparente encima del canvas que recibe el mouse, los dedos y el teclado. */

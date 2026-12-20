@@ -427,10 +427,10 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .tut-recap li { padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); color: #d7def7; font-size: 0.92rem; }
 
 /* ---------- toasts */
-.toasts { position: fixed; z-index: 60; top: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toasts { position: fixed; z-index: 60; top: 92px; left: 16px; right: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast {
-  padding: 0.5em 1em; border-radius: 99px; background: rgba(14, 20, 44, 0.85); border: 1px solid var(--line);
-  box-shadow: var(--shadow); animation: toastIn 0.25s ease-out; font-weight: 500; white-space: nowrap;
+  padding: 0.5em 1em; border-radius: 22px; background: rgba(14, 20, 44, 0.85); border: 1px solid var(--line);
+  box-shadow: var(--shadow); animation: toastIn 0.25s ease-out; font-weight: 500; text-align: center; text-wrap: balance;
 }
 .toast.good { border-color: rgba(125, 255, 138, 0.5); }
 .toast.bad { border-color: rgba(255, 93, 115, 0.6); color: #ffd0d7; }

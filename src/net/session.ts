@@ -11,8 +11,9 @@ import { startTicker } from './ticker';
 import { BroadcastTransport, OfflineTransport, type Transport } from './transport';
 export type { Transport };
 
-export type NetMode = 'online' | 'local' | 'offline';
-export type EndReason = 'left' | 'host-left' | 'not-found' | 'full' | 'version' | 'kicked' | 'error';
+/** `relay`: por internet sin intentar la conexión directa (para probar ese camino). */
+export type NetMode = 'online' | 'relay' | 'local' | 'offline';
+export type EndReason = 'left' | 'host-left' | 'not-found' | 'unreachable' | 'full' | 'version' | 'kicked' | 'error';
 
 export interface SessionOptions {
   mode: NetMode;
@@ -134,7 +135,7 @@ export class Session {
       // reintentar hasta que el host nos registre (o nos vuelva a registrar si nos perdió de vista)
       for (const id of s.hostId ? [s.hostId] : transport.peers()) transport.send('hello', hello(), id);
       if (!joined) {
-        if (now() - started > 30000) s.end('not-found');
+        if (now() - started > 30000) s.end(transport.reachable === false ? 'unreachable' : 'not-found');
       } else {
         lostAt ||= now();
         if (now() - lostAt > 20000) s.end('error');
@@ -183,8 +184,8 @@ export class Session {
 async function makeTransport(opts: SessionOptions): Promise<Transport> {
   if (opts.mode === 'offline') return new OfflineTransport();
   if (opts.mode === 'local') return new BroadcastTransport(opts.code);
-  const { TrysteroTransport } = await import('./trystero');
-  return TrysteroTransport.connect(opts.code, opts.password);
+  const { OnlineTransport } = await import('./online');
+  return OnlineTransport.connect(opts.code, opts.password, opts.mode === 'relay');
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

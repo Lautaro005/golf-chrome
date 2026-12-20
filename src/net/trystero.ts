@@ -1,16 +1,18 @@
-// Transporte real: Trystero (WebRTC P2P). La señalización usa relays públicos de Nostr cifrados
+// Camino directo: Trystero (WebRTC P2P). La señalización usa relays públicos de Nostr cifrados
 // (AES-GCM, con la contraseña de la sala si hay); el tráfico del juego va directo entre navegadores.
+// No siempre se puede (depende de los routers de los dos): para eso está `relay.ts`.
 
-import { joinRoom } from 'trystero';
+import { getRelaySockets, joinRoom } from 'trystero';
 import { NET } from '../game/constants';
 import type { Channel } from '../game/match/protocol';
-import { CHANNELS, type Transport } from './transport';
+import type { DirectTransport } from './online';
+import { CHANNELS } from './transport';
 
 type Room = ReturnType<typeof joinRoom>;
 /** Acción de mensajes de Trystero (solo usamos send / onMessage). */
 type Action = unknown;
 
-export class TrysteroTransport implements Transport {
+export class TrysteroTransport implements DirectTransport {
   readonly kind = 'trystero' as const;
   selfId = '';
   private room: Room;
@@ -18,7 +20,6 @@ export class TrysteroTransport implements Transport {
   private joinCbs: ((id: string) => void)[] = [];
   private leaveCbs: ((id: string) => void)[] = [];
   private known = new Set<string>();
-  errors: string[] = [];
 
   private constructor(room: Room) {
     this.room = room;
@@ -33,7 +34,6 @@ export class TrysteroTransport implements Transport {
       this.leaveCbs.forEach((cb) => cb(peerId));
     });
     room.onError((err) => {
-      this.errors.push(err.code);
       console.warn('[trystero]', err.code, err.message);
     });
   }
@@ -46,6 +46,7 @@ export class TrysteroTransport implements Transport {
         password: password || undefined,
         // cada pestaña es un jugador distinto (sin identidad persistente compartida)
         identity: 'none',
+        relayConfig: { urls: [...NET.signalRelays] },
       },
       code,
     );
@@ -53,6 +54,10 @@ export class TrysteroTransport implements Transport {
     const self = await room.getSelf();
     t.selfId = self.peerId;
     return t;
+  }
+
+  get signaling() {
+    return Object.values(getRelaySockets()).some((ws) => ws.readyState === WebSocket.OPEN);
   }
 
   send(channel: Channel, data: unknown, to?: string) {

@@ -34,7 +34,7 @@
         background: linear-gradient(180deg, rgba(7, 11, 28, 0.35) 0%, rgba(7, 11, 28, 0.05) 32%, rgba(7, 11, 28, 0.72) 74%, rgba(7, 11, 28, 0.94) 100%);
       }
       .sp-box {
-        position: absolute; left: 50%; bottom: max(7vh, calc(26px + env(safe-area-inset-bottom))); width: var(--w); margin-left: calc(var(--w) / -2);
+        position: absolute; left: 50%; bottom: max(4vh, calc(16px + env(safe-area-inset-bottom))); width: var(--w); margin-left: calc(var(--w) / -2);
         animation: sp-in 0.6s ease-out;
       }
       .sp-logo { font-size: clamp(2.6rem, 8.5vw, 4.6rem); font-weight: 700; line-height: 1; text-align: center; text-shadow: 0 6px 34px rgba(0, 0, 0, 0.6); }
@@ -63,24 +63,31 @@
       .sp-row b { font-variant-numeric: tabular-nums; color: #a9f5b4; }
       .sp-tip { min-height: 1.5em; margin: 6px 0 0; color: #c3cdef; font-size: 0.94rem; line-height: 1.45; opacity: 0; transition: opacity 0.35s; }
       .sp-tip.on { opacity: 1; }
-      .sp-skip { position: absolute; right: 0; bottom: calc(100% + 14px); padding: 0.5em 1em; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(10, 15, 36, 0.6); color: inherit; font: inherit; font-size: 0.92rem; cursor: pointer; }
-      .sp-skip:hover { background: rgba(40, 52, 96, 0.8); }
+      /* el lugar del botón está reservado: cuando aparece no se mueve nada */
+      .sp-foot { display: flex; justify-content: center; align-items: center; height: 46px; margin-top: 12px; }
+      .sp-skip {
+        height: 44px; padding: 0 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(10, 15, 36, 0.72); color: inherit;
+        font: inherit; font-size: 0.95rem; line-height: 1; white-space: nowrap; cursor: pointer; animation: sp-in 0.4s ease-out; transition: background 0.2s, border-color 0.2s;
+      }
+      .sp-skip[hidden] { display: none; }
+      .sp-skip:hover { background: rgba(40, 52, 96, 0.9); border-color: #a9f5b4; }
+      .sp-skip:focus-visible { outline: 2px solid #a9f5b4; outline-offset: 3px; }
       @keyframes sp-drift { from { transform: scale(1.03); } to { transform: scale(1.13) translate(-1.6%, -1.2%); } }
       @keyframes sp-in { from { opacity: 0; transform: translateY(14px); } }
       @keyframes sp-flag { from { transform: skewY(-7deg) scaleX(1); } to { transform: skewY(8deg) scaleX(0.86); } }
       @keyframes sp-spin { to { transform: rotate(360deg); } }
-      @media (max-height: 460px) { .sp-logo { font-size: 2.2rem; } .sp-course { margin-top: 4px; } }
+      @media (max-width: 560px) { .sp-tip { min-height: 2.9em; } }
+      @media (max-height: 460px) { .sp-logo { font-size: 2.2rem; } .sp-course { margin-top: 4px; } .sp-row { margin-top: 8px; } .sp-tip { min-height: 1.5em; } .sp-foot { margin-top: 4px; } }
       @media (prefers-reduced-motion: reduce) { .sp-bg, .sp-flag { animation: none; } }
     </style>
   </head>
   <body>
-    <div id="splash" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Golf Chrome">
+    <div id="splash">
       <img class="sp-bg" src="./src/assets/ui/splash.webp" alt="" fetchpriority="high" />
       <div class="sp-shade"></div>
       <div class="sp-box">
-        <button class="sp-skip" id="splash-skip" type="button" hidden></button>
         <div class="sp-logo">Golf <em>Chrome</em></div>
-        <div class="sp-course" aria-hidden="true">
+        <div class="sp-course" id="splash-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Golf Chrome">
           <div class="sp-pole"><div class="sp-flag"></div></div>
           <div class="sp-grass"><div class="sp-track"></div></div>
           <div class="sp-hole"></div>
@@ -88,6 +95,7 @@
         </div>
         <div class="sp-row"><span id="splash-text">Golf Chrome</span><b id="splash-pct"></b></div>
         <p class="sp-tip" id="splash-tip"></p>
+        <div class="sp-foot"><button class="sp-skip" id="splash-skip" type="button" hidden></button></div>
       </div>
     </div>
     <script>

@@ -3,6 +3,7 @@
 // está ocupado y las animaciones tienen que seguir solas (sólo transform y opacity).
 
 import { t } from '../i18n';
+import { useApp } from '../state/store';
 
 const TIPS: [string, string][] = [
   ['Mantené Espacio y regulá la fuerza con W y S.', 'Hold Space and set the power with W and S.'],
@@ -13,7 +14,7 @@ const TIPS: [string, string][] = [
   ['¿Atrapado? Mantené R para volver atrás (+1).', 'Stuck? Hold R to go back (+1).'],
   ['El clic derecho gira la cámara sin tirar.', 'Right click turns the camera without shooting.'],
 ];
-/** Si tarda (conexión lenta), se ofrece entrar con lo que haya. */
+/** Si tarda (conexión o compu lenta), se ofrece entrar sin esperar, con los gráficos en Baja. */
 const SKIP_AFTER = 9000;
 
 const $ = (id: string) => document.getElementById(id);
@@ -67,10 +68,15 @@ export const splash = {
     tipTimer = window.setInterval(tip, 5200);
     const skip = $('splash-skip') as HTMLButtonElement | null;
     if (skip) {
-      skip.textContent = t('Entrar igual', 'Enter anyway');
+      skip.textContent = t('Entrar igual, con gráficos bajos', 'Enter anyway, with Low graphics');
       skip.hidden = true;
       skip.onclick = () => {
         skippedFlag = true;
+        const { prefs, setPrefs, toast } = useApp.getState();
+        if (prefs.quality !== 'low') {
+          setPrefs({ quality: 'low' });
+          toast(t('Gráficos en Baja. Se cambian en Ajustes.', 'Graphics set to Low. You can change them in Settings.'));
+        }
         resolveSkip();
         close();
       };
@@ -82,7 +88,7 @@ export const splash = {
     if (!root || !open) return;
     value = Math.max(value, Math.min(1, k));
     root.style.setProperty('--p', value.toFixed(3));
-    root.setAttribute('aria-valuenow', String(Math.round(value * 100)));
+    $('splash-bar')?.setAttribute('aria-valuenow', String(Math.round(value * 100)));
     const pct = $('splash-pct');
     if (pct) pct.textContent = `${Math.round(value * 100)}%`;
     const label = $('splash-text');

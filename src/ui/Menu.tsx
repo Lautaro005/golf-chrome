@@ -112,7 +112,7 @@ export function MainMenu() {
           </nav>
         </div>
         <footer className="menu-foot">
-          {t('P2P sin servidores', 'Serverless P2P')} · {netModeFromUrl() === 'local' ? t('modo LOCAL (pestañas del mismo navegador)', 'LOCAL mode (tabs of the same browser)') : 'online'}
+          {t('Gratis y sin cuentas', 'Free, no accounts')} · {netModeFromUrl() === 'local' ? t('modo LOCAL (pestañas del mismo navegador)', 'LOCAL mode (tabs of the same browser)') : 'online'}
         </footer>
       </aside>
       <button className="changelog-link" onClick={() => setChangelog(true)}>

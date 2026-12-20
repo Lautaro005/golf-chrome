@@ -4,6 +4,23 @@ English version of `CHANGELOG.md`. Both files must list the same versions: the i
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-20
+
+### Added
+- **20 new balls** (30 in total): Moon, Earth, Gas Giant, Magma, Ice, Marble, Wood, Soccer, Basketball, Tennis, 8 Ball, Eyeball, Panda, Tiger, Ladybug, Donut, Strawberry, Candy, Circuit and Disco Ball.
+- **Backup connection:** if two networks cannot connect directly, the match goes through a public relay by itself, encrypted. In the room, that player shows a "via relay" tag. It plays the same, with slightly delayed shots.
+
+### Changed
+- **Changing the graphics no longer reloads everything:** you keep seeing the game while the new level is prepared, and then it switches in one go, with no loading screen. In the middle of a match, the ball, the camera and the clock stay as they were.
+- "Enter anyway", on the loading screen, now enters with **Low graphics** so it starts right away. You can change them in Settings.
+- Ball thumbnails look like spheres, and the chosen ball stays in the center of the carousel.
+- The error messages when joining a room tell apart a room that was not found from having no internet access.
+
+### Fixed
+- **Rooms between different networks:** whoever joined with the link from another network got stuck on "Looking for the room" and ended in an error.
+- The "Enter anyway" button showed up at the top right and off-center: it is now centered below the bar.
+- Long notices are no longer cut off on narrow screens.
+
 ## [0.1.4] - 2026-12-18
 
 ### Added

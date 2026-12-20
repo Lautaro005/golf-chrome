@@ -94,12 +94,25 @@ export const RULES = {
 };
 
 export const NET = {
-  protocol: 4,
+  protocol: 5,
   appId: 'golf-chrome.game/v1',
+  /** Servidores públicos de Nostr que presentan a los jugadores para la conexión directa. */
+  signalRelays: [
+    'wss://relay.ditto.pub',
+    'wss://relay.primal.net',
+    'wss://nostr.overmind.lol',
+    'wss://relay.mostro.network',
+    'wss://relay.fundstr.me',
+    'wss://bucket.coracle.social',
+    'wss://relay.guggero.org',
+  ],
+  /** Brokers MQTT públicos por los que pasa la partida (cifrada) si no hay conexión directa, en orden de preferencia. */
+  brokers: ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'],
   /** Snapshots por segundo enviados a la red. */
   snapRate: 20,
-  /** Retardo de interpolación en clientes (s). */
+  /** Retardo de interpolación en clientes (s): el normal y hasta dónde crece si la red no acompaña. */
   interpDelay: 0.11,
+  maxInterpDelay: 0.55,
   /** Cada cuánto se reenvía el estado completo de la sala (ms). */
   roomHeartbeatMs: 2000,
 };

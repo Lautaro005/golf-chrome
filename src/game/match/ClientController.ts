@@ -39,7 +39,11 @@ export class ClientController {
   phaseDeadline = 0;
   private snaps: Snap[] = [];
   private clockOffset: number | null = null;
+  /** Retardo con el que se dibuja: el mínimo, o más si los snapshots llegan espaciados (relay, red floja). */
   private interpDelay: number;
+  private readonly adaptive: boolean;
+  /** El mayor hueco entre snapshots que hubo hace poco (s): lo que tiene que cubrir el retardo. */
+  private gap = 0;
   private roomListeners = new Set<Listener<RoomState>>();
   private eventListeners = new Set<Listener<GameEvent>>();
   private kickListeners = new Set<Listener<KickMsg>>();
@@ -51,6 +55,7 @@ export class ClientController {
     this.selfId = selfId;
     this.sendFn = send;
     this.interpDelay = opts?.interpDelay ?? NET.interpDelay;
+    this.adaptive = opts?.interpDelay === undefined;
     this.nowFn = opts?.now ?? (() => performance.now());
   }
 
@@ -117,8 +122,17 @@ export class ClientController {
     else this.clockOffset += (off - this.clockOffset) * 0.02;
     const last = this.snaps[this.snaps.length - 1];
     if (last && s.t <= last.t) return;
+    if (last && this.adaptive) this.adaptDelay(local + this.clockOffset - last.t);
     this.snaps.push(s);
     while (this.snaps.length > 2 && this.snaps[1].t < s.t - 1.5) this.snaps.shift();
+  }
+
+  /** `age`: cuánto hacía que no había posiciones nuevas. Sube rápido (para no trabarse) y baja de a poco. */
+  private adaptDelay(age: number) {
+    if (age > 1) return; // pausa entre hoyos o pestaña dormida, no la red
+    this.gap = Math.max(age, this.gap * 0.992);
+    const target = Math.min(NET.maxInterpDelay, Math.max(NET.interpDelay, this.gap + 0.02));
+    this.interpDelay += Math.min(0.02, Math.max(-0.002, target - this.interpDelay));
   }
 
   // ------------------------------------------------------------ envío

@@ -11,10 +11,10 @@ const MIN_FPS = 38;
 /** Cuánto tiene que mejorar para que valga la pena haber bajado. */
 const WORTH = 1.12;
 
-/** Sobrevive al remontaje del canvas, que pasa con cada cambio de calidad. */
+/** Lo último que hizo el modo automático. */
 const auto: { from: QualityId | null; fps: number; capped: boolean } = { from: null, fps: 0, capped: false };
 
-export function PerfWatch({ playing }: { playing: boolean }) {
+export function PerfWatch({ playing, level }: { playing: boolean; level: QualityId }) {
   const showFps = useApp((s) => s.prefs.showFps);
   const label = useMemo(() => {
     const d = document.createElement('div');
@@ -33,6 +33,10 @@ export function PerfWatch({ playing }: { playing: boolean }) {
     if (golf) golf.three = three();
   }, [three]);
   const m = useRef({ t: 0, n: 0, age: 0, sum: 0, samples: 0, slow: 0 });
+  // con cada nivel se mide de cero, sin contar el tirón del cambio
+  useEffect(() => {
+    m.current = { t: 0, n: 0, age: 0, sum: 0, samples: 0, slow: 0 };
+  }, [level]);
   useFrame((_, dt) => {
     const s = m.current;
     // pestaña en segundo plano o un tirón de carga: no cuenta
@@ -48,7 +52,7 @@ export function PerfWatch({ playing }: { playing: boolean }) {
     s.t = s.n = 0;
     if (showFps) label.textContent = `${Math.round(fps)} FPS`;
     const { prefs, autoQuality, setAutoQuality } = useApp.getState();
-    // en el menú sólo se muestran: bajar de nivel obligaría a armar de nuevo todos los fondos
+    // en el menú sólo se muestran: los bots de fondo no dicen cómo va a andar la partida
     if (!playing) {
       s.age = s.sum = s.samples = s.slow = 0;
       return;

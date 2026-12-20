@@ -1,7 +1,10 @@
-// Texturas de los 10 estilos de pelota (equirectangulares 512×256) + miniaturas para la UI.
+// Texturas de los estilos de pelota (equirectangulares 512×256) + miniaturas para la UI.
+// Algunos se dibujan en un canvas plano (`paint`); los que necesitan la forma de la esfera, punto
+// por punto (`BALL_PAINTS`).
 
 import * as THREE from 'three';
-import { BALL_STYLES, getBallStyle } from '../game/balls';
+import { getBallStyle } from '../game/balls';
+import { BALL_PAINTS, type RGB, type Shade } from './ballPaints';
 
 const W = 512;
 const H = 256;
@@ -220,10 +223,81 @@ function paint(id: string, g: CanvasRenderingContext2D, e: CanvasRenderingContex
       }
       break;
     }
+    case 'circuito': {
+      g.fillStyle = '#07231d';
+      g.fillRect(0, 0, W, H);
+      if (e) {
+        e.fillStyle = '#000';
+        e.fillRect(0, 0, W, H);
+      }
+      const STEP = 16;
+      const both = (color: string, draw: (c: CanvasRenderingContext2D) => void) => {
+        for (const c of e ? [g, e] : [g]) {
+          c.strokeStyle = c.fillStyle = color;
+          // repetido a los costados para que no se corte en la costura
+          for (const dx of [-W, 0, W]) {
+            c.save();
+            c.translate(dx, 0);
+            draw(c);
+            c.restore();
+          }
+        }
+      };
+      for (let i = 0; i < 46; i++) {
+        let x = Math.floor(r() * (W / STEP)) * STEP;
+        let y = STEP + Math.floor(r() * (H / STEP - 1)) * STEP;
+        const path: [number, number][] = [[x, y]];
+        let way = Math.floor(r() * 4) * 2;
+        for (let n = 2 + Math.floor(r() * 4); n > 0; n--) {
+          const len = (1 + Math.floor(r() * 4)) * STEP;
+          x += Math.round(Math.cos((way * Math.PI) / 4)) * len;
+          y = Math.max(STEP, Math.min(H - STEP, y + Math.round(Math.sin((way * Math.PI) / 4)) * len));
+          path.push([x, y]);
+          way += r() < 0.5 ? 1 : -1;
+        }
+        both(i % 5 ? '#2dffb0' : '#ffd23f', (c) => {
+          c.lineWidth = 3;
+          c.lineJoin = 'round';
+          c.beginPath();
+          path.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py)));
+          c.stroke();
+          for (const [px, py] of [path[0], path[path.length - 1]]) {
+            c.beginPath();
+            c.arc(px, py, 5.5, 0, Math.PI * 2);
+            c.fill();
+          }
+        });
+      }
+      break;
+    }
     default:
       g.fillStyle = '#fff';
       g.fillRect(0, 0, W, H);
   }
+}
+
+/** Pinta un estilo punto por punto en la textura (y en la del brillo, si tiene). */
+function paintSphere(shade: Shade, g: CanvasRenderingContext2D, e: CanvasRenderingContext2D | null) {
+  const map = g.createImageData(W, H);
+  const glows = e?.createImageData(W, H);
+  const glow: RGB = [0, 0, 0];
+  for (let py = 0; py < H; py++) {
+    const lat = ((py + 0.5) / H) * Math.PI;
+    const ring = Math.sin(lat);
+    for (let px = 0; px < W; px++) {
+      const lon = ((px + 0.5) / W - 0.5) * Math.PI * 2;
+      const c = shade(Math.sin(lon) * ring, Math.cos(lat), Math.cos(lon) * ring, glow);
+      const i = (py * W + px) * 4;
+      for (let k = 0; k < 3; k++) {
+        map.data[i + k] = c[k] * 255;
+        if (glows) glows.data[i + k] = glow[k] * 255;
+      }
+      map.data[i + 3] = 255;
+      if (glows) glows.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(map, 0, 0);
+  if (glows) e!.putImageData(glows, 0, 0);
 }
 
 export function ballTextures(id: string): { map: THREE.Texture; emissive?: THREE.Texture } {
@@ -242,7 +316,9 @@ export function ballTextures(id: string): { map: THREE.Texture; emissive?: THREE
     ec.height = H;
     e = ec.getContext('2d')!;
   }
-  paint(style.id, g, e);
+  const shade = BALL_PAINTS[style.id]?.();
+  if (shade) paintSphere(shade, g, e);
+  else paint(style.id, g, e);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
@@ -258,33 +334,63 @@ export function ballTextures(id: string): { map: THREE.Texture; emissive?: THREE
   return res;
 }
 
-/** Miniatura circular (dataURL) para el selector de pelotas. */
+/** Color de un estilo en cada punto de la esfera, para las miniaturas. */
+function shadeOf(id: string): Shade {
+  const direct = BALL_PAINTS[id]?.();
+  if (direct) return direct;
+  const src = document.createElement('canvas');
+  src.width = W;
+  src.height = H;
+  const g = src.getContext('2d', { willReadFrequently: true })!;
+  paint(id, g, null);
+  const { data } = g.getImageData(0, 0, W, H);
+  return (x, y, z) => {
+    const px = Math.min(W - 1, Math.floor((Math.atan2(x, z) / (Math.PI * 2) + 0.5) * W));
+    const py = Math.min(H - 1, Math.floor((Math.acos(Math.min(1, Math.max(-1, y))) / Math.PI) * H));
+    const i = (py * W + px) * 4;
+    return [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255];
+  };
+}
+
+/** Desde dónde se mira la pelota de la miniatura: un poco de arriba. */
+const TILT = 0.3;
+
+/** Miniatura redonda (dataURL) para el selector de pelotas: la esfera vista de frente. */
 export function ballThumb(id: string, size = 96): string {
   const key = `${id}:${size}`;
   const hit = thumbCache.get(key);
   if (hit) return hit;
-  const src = document.createElement('canvas');
-  src.width = W;
-  src.height = H;
-  paint(getBallStyle(id).id, src.getContext('2d')!, null);
+  const shade = shadeOf(getBallStyle(id).id);
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
-  g.save();
-  g.beginPath();
-  g.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
-  g.clip();
-  g.drawImage(src, W * 0.25, 0, W * 0.5, H, 0, 0, size, size);
-  const shade = g.createRadialGradient(size * 0.36, size * 0.3, size * 0.05, size / 2, size / 2, size * 0.62);
-  shade.addColorStop(0, 'rgba(255,255,255,0.55)');
-  shade.addColorStop(0.35, 'rgba(255,255,255,0)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.5)');
-  g.fillStyle = shade;
+  const img = g.createImageData(size, size);
+  const R = size / 2 - 1;
+  const glow: RGB = [0, 0, 0];
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const sx = (px + 0.5 - size / 2) / R;
+      const sy = (size / 2 - py - 0.5) / R;
+      const out = Math.hypot(sx, sy);
+      const cover = Math.min(1, Math.max(0, (1 - out) * R + 0.5)); // borde suavizado
+      if (!cover) continue;
+      const k = out > 1 ? 1 / out : 1;
+      const sz = Math.sqrt(Math.max(0, 1 - sx * sx - sy * sy));
+      const rgb = shade(sx * k, sy * k * Math.cos(TILT) + sz * Math.sin(TILT), sz * Math.cos(TILT) - sy * k * Math.sin(TILT), glow);
+      const i = (py * size + px) * 4;
+      for (let n = 0; n < 3; n++) img.data[i + n] = rgb[n] * 255;
+      img.data[i + 3] = cover * 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  const shadeG = g.createRadialGradient(size * 0.36, size * 0.3, size * 0.05, size / 2, size / 2, size * 0.62);
+  shadeG.addColorStop(0, 'rgba(255,255,255,0.5)');
+  shadeG.addColorStop(0.35, 'rgba(255,255,255,0)');
+  shadeG.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = shadeG;
   g.fillRect(0, 0, size, size);
-  g.restore();
   const url = c.toDataURL('image/png');
   thumbCache.set(key, url);
   return url;
 }
-
-export const ALL_BALL_IDS = BALL_STYLES.map((b) => b.id);

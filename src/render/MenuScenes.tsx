@@ -1,9 +1,10 @@
 // Fondos animados del menú: un hoyo real de cada mapa con cuatro "bots" jugando de verdad
 // (misma simulación Rapier que la partida) y una cámara que orbita lento.
-// Se arman todos durante la pantalla de carga y quedan guardados en el canvas: cambiar de uno
-// a otro es sólo prender y apagar, sin construir nada en el momento.
+// Se arman durante la pantalla de carga y quedan guardados en el canvas: cambiar de uno a otro es
+// sólo prender y apagar. Si cambian los gráficos, el que se ve se rearma en el lugar y los demás
+// se sueltan: cada uno se vuelve a armar cuando le toca, detrás del fundido.
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { BALL_STYLES } from '../game/balls';
 import { getCourse } from '../game/levels/courses';
@@ -25,7 +26,7 @@ import { Balls, type BallSource } from './Balls';
 import { fx } from './Effects';
 import type { Quality } from './quality';
 import { THEMES } from './theme';
-import { World } from './World';
+import { World, type NextLevel } from './World';
 import { powerFor } from '../game/power';
 
 /** Hoyos que se lucen de fondo (índices dentro de cada curso; se sortea uno por mapa). */
@@ -64,11 +65,14 @@ class Demo implements BallSource {
 
   readonly course: CourseId;
   readonly id = Math.random().toString(36).slice(2);
+  /** Ya se dibujó entera una vez: mostrarla no tiene costo. */
+  warm = false;
 
-  constructor(R: Rapier, course: CourseId, holeIdx: number) {
+  constructor(R: Rapier, course: CourseId) {
     this.course = course;
-    const holes = getCourse(course).holes;
-    const def = holes[holeIdx] ?? holes[0];
+    const { holes } = getCourse(course);
+    const show = SHOWCASE[course] ?? [0];
+    const def = holes[show[Math.floor(Math.random() * show.length)]] ?? holes[0];
     this.layout = parseHole(def);
     this.geo = buildGeometry(this.layout);
     this.sim = new Simulation(R, this.layout, { ballCollisions: true }, this.geo);
@@ -199,7 +203,7 @@ function Warm({ pending, group, onReady }: { pending: Pending; group: RefObject<
   return null;
 }
 
-const DemoScene = memo(function DemoScene({ demo, q, active, onReady }: { demo: Demo; q: Quality; active: boolean; onReady: (d: Demo) => void }) {
+const DemoScene = memo(function DemoScene({ demo, q, next, active, onReady }: { demo: Demo; q: Quality; next: NextLevel | null; active: boolean; onReady: (d: Demo) => void }) {
   const theme = THEMES[getCourse(demo.course).theme];
   const L = demo.layout;
   const pending = useMemo<Pending>(() => ({ n: 0 }), []);
@@ -207,7 +211,7 @@ const DemoScene = memo(function DemoScene({ demo, q, active, onReady }: { demo: 
   return (
     <SceneSlot active={active} pending={pending} groupRef={(g) => { group.current = g; }}>
       <DemoCamera demo={demo} />
-      <World layout={L} geo={demo.geo} theme={theme} getTime={demo.time} q={q} />
+      <World layout={L} geo={demo.geo} theme={theme} getTime={demo.time} q={q} next={next} />
       <Balls client={demo} players={demo.players} selfId="" cup={L.cup} />
       <Warm pending={pending} group={group} onReady={() => onReady(demo)} />
     </SceneSlot>
@@ -237,65 +241,94 @@ function DemoCamera({ demo }: { demo: Demo }) {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const COURSES = Object.keys(SHOWCASE) as CourseId[];
+/** Celulares y calidad baja: menos mapas a la vez para no llenar la memoria. */
+const capacity = (q: Quality) => (isTouchDevice || q.id === 'low' ? 3 : COURSES.length);
+const assetsOf = (course: CourseId, q: Quality) => themeAssets(getCourse(course).theme, q);
+
+/** Un fondo armado y con qué nivel gráfico. */
+interface Slot {
+  demo: Demo;
+  q: Quality;
+}
 
 /**
  * Arma los fondos de a uno (avisando el avance a la pantalla de carga) y después los alterna.
  * `active` = no se está jugando. `preview` = mapa elegido en la sala: se muestra ese de fondo.
  */
-export function MenuScenes({ q, active, preview, fade, onTheme }: {
+export function MenuScenes({ q, next, active, preview, fade, onTheme }: {
   q: Quality;
+  next: NextLevel | null;
   active: boolean;
   preview: CourseId | null;
   fade: RefObject<HTMLDivElement | null>;
-  onTheme: (course: CourseId) => void;
+  onTheme: (course: CourseId | null) => void;
 }) {
-  const [demos, setDemos] = useState<Demo[]>([]);
+  const [slots, setSlots] = useState<Slot[]>([]);
   const [ready, setReady] = useState(false);
-  const [shown, setShown] = useState(0);
-  const isActive = useRef(active);
-  useEffect(() => {
-    isActive.current = active;
-  }, [active]);
+  const [shown, setShown] = useState<Demo | null>(null);
+  const [, setWarm] = useState(0);
+  // lo último, para lo que sigue corriendo después de un `await`
+  const now = useRef({ q, active, slots, shown });
+  useLayoutEffect(() => {
+    now.current = { q, active, slots, shown };
+  });
   const warmed = useRef(new Map<Demo, () => void>());
-  const onWarm = useCallback((d: Demo) => warmed.current.get(d)?.(), []);
+  const onWarm = useCallback((d: Demo) => {
+    d.warm = true;
+    warmed.current.get(d)?.();
+    warmed.current.delete(d);
+    setWarm((n) => n + 1);
+  }, []);
 
+  /** Arma el fondo de un mapa y lo muestra; si no entran más, suelta el más viejo. */
+  const build = useCallback((R: Rapier, course: CourseId): Demo => {
+    const demo = new Demo(R, course);
+    setSlots((list) => [...list.slice(-Math.max(0, capacity(now.current.q) - 1)), { demo, q: now.current.q }]);
+    setShown(demo);
+    return demo;
+  }, []);
+
+  // cuando un fondo sale de la lista se libera su simulación
+  const alive = useRef(new Set<Demo>());
   useEffect(() => {
-    let alive = true;
-    const made: Demo[] = [];
+    const keep = new Set(slots.map((s) => s.demo));
+    for (const d of alive.current) if (!keep.has(d)) d.dispose();
+    alive.current = keep;
+  }, [slots]);
+  useEffect(() => () => alive.current.forEach((d) => d.dispose()), []);
+
+  // primera carga, con la pantalla de carga encima
+  useEffect(() => {
+    let live = true;
     const idle = async () => {
-      while (alive && !isActive.current) await sleep(250); // durante una partida no se arma nada
+      while (live && !now.current.active) await sleep(250); // durante una partida no se arma nada
     };
     void (async () => {
       await idle();
-      if (!alive) return;
+      if (!live) return;
       splash.show();
-      // celulares y calidad baja: menos mapas a la vez para no llenar la memoria
-      const ids = Object.keys(SHOWCASE) as CourseId[];
-      const list = shuffle(ids).slice(0, isTouchDevice || q.id === 'low' ? 3 : ids.length);
-      const assets = list.map((id) => themeAssets(getCourse(id).theme, q)).flat();
+      const list = shuffle([...COURSES]).slice(0, capacity(now.current.q));
+      const assets = list.map((id) => assetsOf(id, now.current.q)).flat();
       let done = 0;
       const tick = () => {
         done++;
-        if (alive) splash.progress(0.08 + 0.42 * (done / (assets.length + 1)), t('Cortando el pasto…', 'Mowing the greens…'));
+        if (live) splash.progress(0.08 + 0.42 * (done / (assets.length + 1)), t('Cortando el pasto…', 'Mowing the greens…'));
       };
       const R = await loadRapier();
       tick();
       await Promise.race([Promise.allSettled(assets.map((p) => p.then(tick, tick))), splash.skipped]);
       for (const [i, id] of list.entries()) {
         await idle();
-        if (!alive || (splash.wasSkipped() && made.length)) break;
+        // si eligió entrar igual alcanza con uno: el resto se arma cuando le toque
+        if (!live || (splash.wasSkipped() && i)) break;
         splash.progress(0.5 + 0.5 * (i / list.length), t(`Armando ${courseText(getCourse(id)).name}…`, `Building ${courseText(getCourse(id)).name}…`));
         await sleep(30); // que el avance llegue a dibujarse antes de ocupar el procesador
-        if (!alive) break;
-        const holes = SHOWCASE[id];
-        const demo = new Demo(R, id, holes[Math.floor(Math.random() * holes.length)]);
-        made.push(demo);
-        const ok = new Promise<void>((r) => warmed.current.set(demo, r));
-        setDemos([...made]);
-        setShown(made.length - 1);
-        await ok;
+        if (!live) break;
+        const demo = build(R, id);
+        await Promise.race([new Promise<void>((r) => warmed.current.set(demo, r)), splash.skipped]);
       }
-      if (!alive) return;
+      if (!live) return;
       setReady(true);
       fx.clear();
       splash.finish();
@@ -305,50 +338,79 @@ export function MenuScenes({ q, active, preview, fade, onTheme }: {
       splash.finish();
     });
     return () => {
-      alive = false;
-      for (const d of made) d.dispose();
+      live = false;
     };
-  }, [q, fade]);
+  }, [build]);
+
+  // otro nivel gráfico: queda sólo el que se está viendo (ya redibujado con el nuevo)
+  useEffect(() => {
+    setSlots((list) => {
+      if (list.every((s) => s.q === q)) return list;
+      const { active: on, shown: cur } = now.current;
+      return list.flatMap((s) => (s.q === q ? [s] : on && s.demo === cur ? [{ ...s, q }] : []));
+    });
+  }, [q]);
 
   // alternar mapas: el que eligieron en la sala o, en el menú, uno distinto cada medio minuto
+  const current = slots.some((s) => s.demo === shown) ? shown : null;
   useEffect(() => {
     if (!ready || !active) return;
-    const next = preview ? demos.findIndex((d) => d.course === preview) : (shown + 1) % demos.length;
-    if (next < 0 || next === shown) return;
-    const wait = preview ? 0 : ROTATE;
+    const asked = preview && preview in SHOWCASE ? preview : null;
+    if (current && asked === current.course) return;
     const el = fade.current;
+    const target = asked ?? pickNext(now.current.slots, current, capacity(q));
+    const wait = asked || !current ? 0 : ROTATE;
+    let live = true;
     let swapped = false;
-    const dim = setTimeout(() => el?.classList.add('on'), wait);
-    const swap = setTimeout(() => {
+    void (async () => {
+      await sleep(wait);
+      if (!live) return;
+      const have = now.current.slots.find((s) => s.demo.course === target)?.demo;
+      const assets = have ? null : Promise.allSettled(assetsOf(target, q));
+      if (wait) await assets; // sin apuro: se apaga recién cuando ya bajó todo
+      if (!live) return;
+      el?.classList.add('on');
+      await Promise.all([sleep(FADE), assets]);
+      const R = have ? null : await loadRapier();
+      if (!live) return;
       swapped = true;
       fx.clear();
-      setShown(next);
-    }, wait + FADE);
+      if (have) setShown(have);
+      else build(R!, target);
+    })().catch((err) => console.error(err));
     return () => {
-      clearTimeout(dim);
-      clearTimeout(swap);
+      live = false;
       if (!swapped) el?.classList.remove('on');
     };
-  }, [ready, active, preview, shown, demos, fade]);
+  }, [ready, active, preview, current, q, fade, build]);
+
+  // se prende la luz recién cuando la escena nueva ya se dibujó un par de veces
+  const lit = ready && !!current?.warm;
   useEffect(() => {
-    if (!ready) return;
-    // recién cuando la escena nueva ya se dibujó un par de veces
+    if (!lit) return;
     let id = requestAnimationFrame(() => {
       id = requestAnimationFrame(() => fade.current?.classList.remove('on'));
     });
     return () => cancelAnimationFrame(id);
-  }, [shown, ready, fade]);
+  }, [current, lit, fade]);
 
-  const current = demos[shown]?.course;
-  useEffect(() => {
-    if (current) onTheme(current);
-  }, [current, onTheme]);
+  const course = current?.course ?? null;
+  useEffect(() => onTheme(course), [course, onTheme]);
 
   return (
     <>
-      {demos.map((d, i) => (
-        <DemoScene key={d.id} demo={d} q={q} active={active && i === shown} onReady={onWarm} />
-      ))}
+      {slots.map(({ demo, q: was }) => {
+        const on = active && demo === shown;
+        // los guardados con otro nivel no se redibujan: se sueltan en el efecto de arriba
+        return on || was === q ? <DemoScene key={demo.id} demo={demo} q={q} next={on ? next : null} active={on} onReady={onWarm} /> : null;
+      })}
     </>
   );
+}
+
+/** El que sigue: uno que falte armar si todavía hay lugar; si no, los guardados en ronda. */
+function pickNext(slots: Slot[], current: Demo | null, max: number): CourseId {
+  if (slots.length >= max) return slots[(slots.findIndex((s) => s.demo === current) + 1) % slots.length].demo.course;
+  const missing = COURSES.filter((c) => !slots.some((s) => s.demo.course === c));
+  return missing[Math.floor(Math.random() * missing.length)];
 }
